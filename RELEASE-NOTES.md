@@ -1,5 +1,3 @@
-## CrossUsage 1.6.7
+## CrossUsage 1.6.8
 
-- Fixed dark-mode card contrast ("black on black") with two-tier canvas/card surfaces, crisp hairline borders, readable secondary text, and monochrome SVG logo tinting via `ProviderIcon`.
-- Removed pulsing status dot animations (`motion-dot`) and guarded dark brand colors so progress bars and dots stay legible on dark cards.
-- Refined spacing and contrast across Dashboard, Customize, and Settings cards.
+- Removed the redundant pace status dots (`PaceDot`) next to dashboard progress labels so pace is communicated cleanly via the progress bar fill, vertical pace marker, and `Burning fast` indicator.

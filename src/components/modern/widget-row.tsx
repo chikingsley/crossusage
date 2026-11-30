@@ -5,18 +5,11 @@ import { UsageSparkline } from "@/components/usage-sparkline"
 import type { WidgetData } from "@/lib/widget-data"
 import { meterFraction } from "@/lib/widget-data"
 import type { PaceStatus } from "@/lib/pace-status"
-import { getPaceStatusText } from "@/lib/pace-tooltip"
 import { useDarkMode } from "@/hooks/use-dark-mode"
 import { getRelativeLuminance } from "@/lib/color"
 import { formatMoney } from "@/lib/locale-format"
 import { cn } from "@/lib/utils"
 import { MotionNumber } from "@/components/motion-number"
-
-const PACE_DOT: Record<PaceStatus, string> = {
-  ahead: "bg-green-500",
-  "on-track": "bg-yellow-500",
-  behind: "bg-red-500",
-}
 
 const PACE_FILL: Record<PaceStatus, string> = {
   ahead: "bg-green-500",
@@ -43,32 +36,6 @@ function resolveReadableColor(color: string | undefined, isDark: boolean): strin
   if (!color) return undefined
   if (isDark && getRelativeLuminance(color) < 0.15) return undefined
   return color
-}
-
-function PaceDot({ data, isDark }: { data: WidgetData; isDark: boolean }) {
-  if (!data.bounded || !data.paceStatus) return null
-  const status = data.paceStatus
-  const dotColor = resolveReadableColor(data.color, isDark)
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={(props) => (
-          <span
-            {...props}
-            className={cn("inline-block w-2 h-2 rounded-full shrink-0", !dotColor && PACE_DOT[status])}
-            style={dotColor ? { backgroundColor: dotColor } : undefined}
-            aria-label={data.isLimitReached ? "Limit reached" : getPaceStatusText(status)}
-          />
-        )}
-      />
-      <TooltipContent side="top" className="text-xs text-center max-w-[200px]">
-        {data.isLimitReached ? "Limit reached" : getPaceStatusText(status)}
-        {data.paceDetail ? (
-          <div className="text-[10px] opacity-70 mt-0.5">{data.paceDetail}</div>
-        ) : null}
-      </TooltipContent>
-    </Tooltip>
-  )
 }
 
 function TextValue({ data, compact, onRefreshPlugin }: WidgetRowProps) {
@@ -234,7 +201,6 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
   return (
     <div className={cn(compact ? "py-1.5" : "py-2", className)}>
       <div className={cn("flex items-center gap-2 mb-1.5", compact ? "text-xs" : "text-sm")}>
-        <PaceDot data={data} isDark={isDark} />
         <span className="font-medium text-foreground truncate flex-1">{data.label}</span>
         {data.isBurningFast && !data.isLimitReached ? (
           <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-red-500/15 text-red-600 dark:text-red-300 border border-red-500/30 shrink-0">

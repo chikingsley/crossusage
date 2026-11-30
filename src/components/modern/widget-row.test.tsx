@@ -24,12 +24,23 @@ function meter(over: Partial<WidgetData> = {}): WidgetData {
 }
 
 describe("WidgetRow", () => {
-  it("keeps Modern meters static (no bar sheen, sparks, or pulsing dots)", () => {
+  it("keeps Modern meters static (no bar sheen, sparks, pulsing dots, or pace dots)", () => {
     const { container } = render(<WidgetRow data={meter()} />)
     expect(container.querySelector(".motion-bar-fill")).toBeNull()
     expect(container.querySelector(".motion-sparks")).toBeNull()
     expect(container.querySelector(".motion-bar-hot")).toBeNull()
     expect(container.querySelector(".motion-dot")).toBeNull()
+    expect(container.querySelector(".w-2.h-2.rounded-full")).toBeNull()
+    expect(container.querySelector('[aria-label="Will run out"]')).toBeNull()
+    expect(container.querySelector('[aria-label="Limit reached"]')).toBeNull()
+  })
+
+  it("does not render pace dots even when limit is reached", () => {
+    const { container } = render(
+      <WidgetRow data={meter({ used: 100, textValue: "100%", isLimitReached: true })} />,
+    )
+    expect(container.querySelector(".w-2.h-2.rounded-full")).toBeNull()
+    expect(container.querySelector('[aria-label="Limit reached"]')).toBeNull()
   })
 
   it("renders even-pace marker and inline Burning fast summary", () => {
