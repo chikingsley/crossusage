@@ -1,5 +1,6 @@
 import { create } from "zustand"
-import type { ActiveView } from "@/components/side-nav"
+
+export type ActiveView = "home" | "settings" | string
 
 type AppUiStore = {
   activeView: ActiveView

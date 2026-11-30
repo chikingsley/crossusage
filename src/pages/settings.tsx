@@ -48,7 +48,6 @@ import {
   type MenubarIconStyle,
   type ResetTimerDisplayMode,
   type ThemeMode,
-  type UILayout,
   type ModernDensity,
   type TimeFormatMode,
   type AppLocale,
@@ -77,7 +76,6 @@ import {
 } from "@/lib/provider-account-dev-mock";
 import { formatOsDiagnosticsLine, type OsDiagnosticsPayload } from "@/lib/os-diagnostics-format";
 import { cn } from "@/lib/utils";
-import { LayoutPreviewClassic, LayoutPreviewModern } from "@/components/ui-layout-preview";
 import { TrayReadoutDialog, type TrayReadoutDialogState } from "@/components/tray-readout-dialog";
 import { useAppPreferencesStore } from "@/stores/app-preferences-store";
 import { fireMotionShock } from "@/components/motion-field";
@@ -1393,8 +1391,6 @@ interface SettingsPageProps {
   onAutoUpdateIntervalChange: (value: AutoUpdateIntervalMinutes) => void;
   themeMode: ThemeMode;
   onThemeModeChange: (value: ThemeMode) => void;
-  uiLayout: UILayout;
-  onUILayoutChange: (value: UILayout) => void;
   modernDensity: ModernDensity;
   onModernDensityChange: (value: ModernDensity) => void;
   displayMode: DisplayMode;
@@ -1440,7 +1436,6 @@ interface SettingsPageProps {
   cursorRequestsLineAvailable: boolean | null;
   onSetTrayReadout: (pluginId: string, lineLabel: string) => void;
   onRefreshAll?: () => void;
-  presentation?: "classic" | "modern";
 }
 
 export function SettingsPage({
@@ -1456,8 +1451,6 @@ export function SettingsPage({
   onAutoUpdateIntervalChange,
   themeMode,
   onThemeModeChange,
-  uiLayout,
-  onUILayoutChange,
   modernDensity,
   onModernDensityChange,
   displayMode,
@@ -1503,7 +1496,6 @@ export function SettingsPage({
   cursorRequestsLineAvailable,
   onSetTrayReadout,
   onRefreshAll,
-  presentation = "classic",
 }: SettingsPageProps) {
   const { t } = useTranslation();
   const {
@@ -1511,18 +1503,15 @@ export function SettingsPage({
     displayModeOptions,
     resetTimerOptions,
     timeFormatOptions,
-    uiLayoutOptions,
     modernDensityOptions,
     themeOptions,
     uiScaleOptions,
     menubarIconOptions,
     modernTabs,
   } = useTranslatedSettingsOptions();
-  const isModern = presentation === "modern";
   type ModernSettingsTab = "general" | "tray" | "appearance" | "providers" | "advanced";
   const [modernTab, setModernTab] = useState<ModernSettingsTab>("general");
   const showModernSection = (tab: ModernSettingsTab | ModernSettingsTab[]) => {
-    if (!isModern) return true;
     const tabs = Array.isArray(tab) ? tab : [tab];
     return tabs.includes(modernTab);
   };
@@ -1706,13 +1695,7 @@ export function SettingsPage({
   };
 
   return (
-    <div
-      className={cn(
-        isModern
-          ? "space-y-2 pb-2 [&_section]:rounded-xl [&_section]:border [&_section]:border-border/50 [&_section]:bg-card/30 [&_section]:px-3 [&_section]:py-2.5 [&_h3]:text-sm [&_h3]:font-semibold [&_section>p.text-sm]:text-xs [&_section>p.text-sm]:text-muted-foreground [&_section>p.text-sm]:mb-2"
-          : "py-3 space-y-4",
-      )}
-    >
+    <div className="space-y-2 pb-2 [&_section]:rounded-xl [&_section]:border [&_section]:border-border/50 [&_section]:bg-card/30 [&_section]:px-3 [&_section]:py-2.5 [&_h3]:text-sm [&_h3]:font-semibold [&_section>p.text-sm]:text-xs [&_section>p.text-sm]:text-muted-foreground [&_section>p.text-sm]:mb-2">
       {devMockSaveNotice ? (
         <div
           className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-950 dark:text-amber-100"
@@ -1721,25 +1704,23 @@ export function SettingsPage({
           {devMockSaveNotice}
         </div>
       ) : null}
-      {isModern ? (
-        <nav
-          className="flex gap-1 overflow-x-auto scrollbar-none sticky top-0 z-10 -mx-1 px-1 py-1 bg-background/90 backdrop-blur border-b border-border/40"
-          aria-label="Settings sections"
-        >
-          {modernTabs.map((tab) => (
-            <Button
-              key={tab.id}
-              type="button"
-              size="sm"
-              variant={modernTab === tab.id ? "default" : "ghost"}
-              className="shrink-0"
-              onClick={() => setModernTab(tab.id)}
-            >
-              {tab.label}
-            </Button>
-          ))}
-        </nav>
-      ) : null}
+      <nav
+        className="flex gap-1 overflow-x-auto scrollbar-none sticky top-0 z-10 -mx-1 px-1 py-1 bg-background/90 backdrop-blur border-b border-border/40"
+        aria-label="Settings sections"
+      >
+        {modernTabs.map((tab) => (
+          <Button
+            key={tab.id}
+            type="button"
+            size="sm"
+            variant={modernTab === tab.id ? "default" : "ghost"}
+            className="shrink-0"
+            onClick={() => setModernTab(tab.id)}
+          >
+            {tab.label}
+          </Button>
+        ))}
+      </nav>
       {showModernSection("general") ? (
       <>
       <LanguageRegionSection
@@ -1883,15 +1864,9 @@ export function SettingsPage({
       {showModernSection("tray") ? (
       <section>
         <h3 className="text-lg font-semibold mb-0">{t("settings.trayIcon.title")}</h3>
-        {isModern ? (
-          <p className="text-sm text-muted-foreground mb-2">
-            {t("settings.trayIcon.descriptionModern")}
-          </p>
-        ) : (
-          <p className="text-sm text-muted-foreground mb-2">
-            {t("settings.trayIcon.descriptionClassic")}
-          </p>
-        )}
+        <p className="text-sm text-muted-foreground mb-2">
+          {t("settings.trayIcon.descriptionModern")}
+        </p>
         <div className="bg-muted/50 rounded-lg p-1">
           <div className="flex gap-1" role="radiogroup" aria-label={t("settings.trayIcon.aria")}>
             {menubarIconOptions.map((option) => {
@@ -1944,67 +1919,32 @@ export function SettingsPage({
       {showModernSection("appearance") ? (
       <>
       <section>
-        <h3 className="text-lg font-semibold mb-0">{t("settings.uiLayout.title")}</h3>
+        <h3 className="text-lg font-semibold mb-0">{t("settings.modernDensity.title")}</h3>
         <p className="text-sm text-muted-foreground mb-2">
-          {t("settings.uiLayout.description")}
+          {t("settings.modernDensity.description")}
         </p>
-        <div
-          className="grid grid-cols-1 sm:grid-cols-2 gap-2"
-          role="radiogroup"
-          aria-label={t("settings.uiLayout.title")}
-        >
-          {uiLayoutOptions.map((option) => {
-            const isActive = option.value === uiLayout;
-            const Preview =
-              option.value === "modern" ? LayoutPreviewModern : LayoutPreviewClassic;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={isActive}
-                className={cn(
-                  "rounded-lg border p-2 text-left transition-colors",
-                  isActive ? "border-primary ring-1 ring-primary bg-primary/5" : "border-border hover:bg-muted/40",
-                )}
-                onClick={() => onUILayoutChange(option.value)}
-              >
-                <span className="text-sm font-medium block mb-2">{option.label}</span>
-                <Preview isActive={isActive} />
-              </button>
-            );
-          })}
+        <div className="bg-muted/50 rounded-lg p-1">
+          <div className="flex gap-1" role="radiogroup" aria-label={t("settings.modernDensity.title")}>
+            {modernDensityOptions.map((option) => {
+              const isActive = option.value === modernDensity;
+              return (
+                <Button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={isActive}
+                  variant={isActive ? "default" : "outline"}
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => onModernDensityChange(option.value)}
+                >
+                  {option.label}
+                </Button>
+              );
+            })}
+          </div>
         </div>
       </section>
-      {uiLayout === "modern" ? (
-        <section>
-          <h3 className="text-lg font-semibold mb-0">{t("settings.modernDensity.title")}</h3>
-          <p className="text-sm text-muted-foreground mb-2">
-            {t("settings.modernDensity.description")}
-          </p>
-          <div className="bg-muted/50 rounded-lg p-1">
-            <div className="flex gap-1" role="radiogroup" aria-label={t("settings.modernDensity.title")}>
-              {modernDensityOptions.map((option) => {
-                const isActive = option.value === modernDensity;
-                return (
-                  <Button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={isActive}
-                    variant={isActive ? "default" : "outline"}
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => onModernDensityChange(option.value)}
-                  >
-                    {option.label}
-                  </Button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      ) : null}
       <section>
         <h3 className="text-lg font-semibold mb-0">{t("settings.theme.title")}</h3>
         <p className="text-sm text-muted-foreground mb-2">
@@ -2445,7 +2385,7 @@ export function SettingsPage({
                   onRenameAccount={openRenameForm}
                   onRemoveAccount={onRemoveProviderAccount}
                   cursorRequestsLineAvailable={cursorRequestsLineAvailable}
-                  hideTrayLines={isModern}
+                  hideTrayLines={true}
                   accountFormSlot={
                     accountForm && accountFormAnchorPluginId(accountForm) === plugin.id ? (
                       <div className="pt-2 mt-2 border-t border-border">

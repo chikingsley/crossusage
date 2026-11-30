@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { invoke, isTauri } from "@tauri-apps/api/core"
+import { listen } from "@tauri-apps/api/event"
 import { LogicalSize, currentMonitor, getCurrentWindow } from "@tauri-apps/api/window"
 import { useTranslation } from "react-i18next"
 import { useShallow } from "zustand/react/shallow"
 import { LiquidGlassFilter } from "@/components/liquid-glass-filter"
-import { OnboardingWizard } from "@/components/onboarding-wizard"
 import { PanelFooter } from "@/components/panel-footer"
 import { CustomizeView } from "@/components/modern/customize-view"
 import {
@@ -35,7 +35,6 @@ import { useAppPluginStore } from "@/stores/app-plugin-store"
 import { useAppPreferencesStore } from "@/stores/app-preferences-store"
 import { useAppUiStore } from "@/stores/app-ui-store"
 import { useModernLayoutStore } from "@/stores/modern-layout-store"
-import type { UILayout } from "@/lib/settings"
 import { useMotionPointer } from "@/hooks/app/use-motion-pointer"
 
 type ModernScreen = "dashboard" | "customize" | "settings"
@@ -49,9 +48,6 @@ type ModernShellProps = {
   onUpdateInstall: () => void
   onUpdateCheck: () => void
   appContentProps: AppContentActionProps
-  showOnboardingWizard: boolean
-  onOnboardingComplete: (layout: UILayout) => void
-  onOnboardingSkip: () => void
   preferWeeklyLimit: boolean
 }
 
@@ -64,9 +60,6 @@ export function ModernShell({
   onUpdateInstall,
   onUpdateCheck,
   appContentProps,
-  showOnboardingWizard,
-  onOnboardingComplete,
-  onOnboardingSkip,
   preferWeeklyLimit: _preferWeeklyLimit,
 }: ModernShellProps) {
   const { t } = useTranslation()
@@ -119,6 +112,56 @@ export function ModernShell({
   const nowMs = useNowTicker()
 
   const setActiveView = useAppUiStore((s) => s.setActiveView)
+
+  useEffect(() => {
+    if (!isTauri()) return
+    invoke("init_panel").catch(console.error)
+  }, [])
+
+  useEffect(() => {
+    if (!isTauri() || showAbout) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        void invoke("hide_panel")
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown)
+    return () => document.removeEventListener("keydown", handleKeyDown)
+  }, [showAbout])
+
+  useEffect(() => {
+    if (!isTauri()) return
+    let cancelled = false
+    const unlisteners: (() => void)[] = []
+
+    async function setup() {
+      const u1 = await listen<string>("tray:navigate", (event) => {
+        const target = event.payload
+        setActiveView(target)
+        setScreen(target === "settings" ? "settings" : "dashboard")
+      })
+      if (cancelled) {
+        u1()
+        return
+      }
+      unlisteners.push(u1)
+
+      const u2 = await listen("tray:show-about", () => {
+        setShowAbout(true)
+      })
+      if (cancelled) {
+        u2()
+        return
+      }
+      unlisteners.push(u2)
+    }
+
+    void setup()
+    return () => {
+      cancelled = true
+      for (const fn of unlisteners) fn()
+    }
+  }, [setActiveView, setShowAbout])
 
   useEffect(() => {
     if (!pluginSettings || !layout.hydrated) return
@@ -307,13 +350,6 @@ export function ModernShell({
         </nav>
 
         <div className="relative flex min-h-0 flex-1 flex-col px-3 pt-2 pb-1.5">
-          {showOnboardingWizard ? (
-            <OnboardingWizard
-              onComplete={onOnboardingComplete}
-              onSkip={onOnboardingSkip}
-            />
-          ) : null}
-
           <div
             className={cn(
               "min-h-0 flex-1 overflow-y-auto scrollbar-none",
@@ -367,10 +403,7 @@ export function ModernShell({
               <div key="settings" className="motion-view">
               <AppContent
                 {...appContentProps}
-                displayPlugins={displayPlugins}
                 settingsPlugins={settingsPlugins}
-                selectedPlugin={null}
-                viewOverride="settings"
               />
               </div>
             ) : null}

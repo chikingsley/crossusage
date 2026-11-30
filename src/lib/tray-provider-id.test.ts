@@ -5,49 +5,9 @@ import { pickTrayProviderId } from "@/lib/tray-provider-id"
 const enabled = ["claude", "cursor", "codex"]
 
 describe("pickTrayProviderId", () => {
-  it("classic follows the open sidebar provider", () => {
+  it("prioritizes tray focus provider when enabled", () => {
     expect(
       pickTrayProviderId({
-        uiLayout: "classic",
-        enabledPluginIds: enabled,
-        activeProviderId: "cursor",
-        trayFocusProviderId: "claude",
-        lastTrayProviderId: "claude",
-        firstPinnedProviderId: "claude",
-      }),
-    ).toBe("cursor")
-  })
-
-  it("classic ignores pin focus on home and uses last viewed", () => {
-    expect(
-      pickTrayProviderId({
-        uiLayout: "classic",
-        enabledPluginIds: [...enabled, "antigravity"],
-        activeProviderId: null,
-        trayFocusProviderId: "antigravity",
-        lastTrayProviderId: "cursor",
-        firstPinnedProviderId: "claude",
-      }),
-    ).toBe("cursor")
-  })
-
-  it("falls back to last viewed when tray focus is missing", () => {
-    expect(
-      pickTrayProviderId({
-        uiLayout: "classic",
-        enabledPluginIds: enabled,
-        activeProviderId: null,
-        trayFocusProviderId: null,
-        lastTrayProviderId: "cursor",
-        firstPinnedProviderId: "claude",
-      }),
-    ).toBe("cursor")
-  })
-
-  it("modern dashboard with no open provider uses tray focus", () => {
-    expect(
-      pickTrayProviderId({
-        uiLayout: "modern",
         enabledPluginIds: enabled,
         activeProviderId: null,
         trayFocusProviderId: "claude",
@@ -57,10 +17,9 @@ describe("pickTrayProviderId", () => {
     ).toBe("claude")
   })
 
-  it("falls back to the open provider when tray focus is missing", () => {
+  it("falls back to the active provider when tray focus is missing", () => {
     expect(
       pickTrayProviderId({
-        uiLayout: "modern",
         enabledPluginIds: enabled,
         activeProviderId: "cursor",
         trayFocusProviderId: null,
@@ -70,10 +29,21 @@ describe("pickTrayProviderId", () => {
     ).toBe("cursor")
   })
 
-  it("modern uses first pinned when nothing else is selected", () => {
+  it("falls back to last viewed when active and tray focus are missing", () => {
     expect(
       pickTrayProviderId({
-        uiLayout: "modern",
+        enabledPluginIds: enabled,
+        activeProviderId: null,
+        trayFocusProviderId: null,
+        lastTrayProviderId: "cursor",
+        firstPinnedProviderId: "claude",
+      }),
+    ).toBe("cursor")
+  })
+
+  it("uses first pinned when nothing else is selected", () => {
+    expect(
+      pickTrayProviderId({
         enabledPluginIds: enabled,
         activeProviderId: null,
         trayFocusProviderId: null,
@@ -81,5 +51,17 @@ describe("pickTrayProviderId", () => {
         firstPinnedProviderId: "cursor",
       }),
     ).toBe("cursor")
+  })
+
+  it("falls back to first enabled provider when nothing is focused or pinned", () => {
+    expect(
+      pickTrayProviderId({
+        enabledPluginIds: enabled,
+        activeProviderId: null,
+        trayFocusProviderId: null,
+        lastTrayProviderId: null,
+        firstPinnedProviderId: null,
+      }),
+    ).toBe("claude")
   })
 })

@@ -104,8 +104,6 @@ const defaultProps = {
   onAutoUpdateIntervalChange: vi.fn(),
   themeMode: "system" as const,
   onThemeModeChange: vi.fn(),
-  uiLayout: "classic" as const,
-  onUILayoutChange: vi.fn(),
   modernDensity: "regular" as const,
   onModernDensityChange: vi.fn(),
   displayMode: "used" as const,
@@ -180,12 +178,13 @@ describe("SettingsPage", () => {
         ],
       onToggle,
     })
+    await userEvent.click(screen.getByRole("button", { name: "Providers" }))
     const checkboxes = screen.getAllByRole("checkbox")
     await userEvent.click(checkboxes[checkboxes.length - 1])
     expect(onToggle).toHaveBeenCalledWith("b")
   })
 
-  it("reorders plugins on drag end", () => {
+  it("reorders plugins on drag end", async () => {
     const onReorder = vi.fn()
     renderSettings({
       ...defaultProps,
@@ -195,6 +194,7 @@ describe("SettingsPage", () => {
         ],
       onReorder,
     })
+    await userEvent.click(screen.getByRole("button", { name: "Providers" }))
     latestOnDragEnd?.({ active: { id: "a" }, over: { id: "b" } })
     expect(onReorder).toHaveBeenCalledWith(["b", "a"])
   })
@@ -237,6 +237,7 @@ describe("SettingsPage", () => {
       onRemoveProviderAccount,
     })
 
+    await user.click(screen.getByRole("button", { name: "Providers" }))
     await user.click(screen.getByRole("button", { name: "Add account" }))
     await user.type(screen.getByLabelText("Access token"), "claude-work-token")
     await user.click(screen.getByRole("button", { name: "Save" }))
@@ -283,6 +284,7 @@ describe("SettingsPage", () => {
       onRenameProviderAccount,
     })
 
+    await user.click(screen.getByRole("button", { name: "Providers" }))
     expect(screen.queryByRole("button", { name: "Remove account" })).not.toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Rename" }))
     expect(screen.getByText("Leave empty to show the provider name only.")).toBeInTheDocument()
@@ -296,7 +298,7 @@ describe("SettingsPage", () => {
     expect(onRenameProviderAccount).toHaveBeenLastCalledWith("claude", "")
   })
 
-  it("does not show the raw provider id under a labeled base account", () => {
+  it("does not show the raw provider id under a labeled base account", async () => {
     renderSettings({
       ...defaultProps,
       plugins: [
@@ -323,6 +325,7 @@ describe("SettingsPage", () => {
       ],
     })
 
+    await userEvent.click(screen.getByRole("button", { name: "Providers" }))
     expect(screen.getByText("Claude (Work CIP)")).toBeInTheDocument()
     expect(screen.getByText("Claude (Work)")).toBeInTheDocument()
     expect(screen.getByText("claude")).toBeInTheDocument()
@@ -349,6 +352,7 @@ describe("SettingsPage", () => {
       onUpdateProviderAccountCredentials,
     })
 
+    await user.click(screen.getByRole("button", { name: "Providers" }))
     await user.click(screen.getByRole("button", { name: "Set credentials" }))
     expect(screen.getByLabelText("Account label")).toHaveValue("Claude")
     await user.type(screen.getByLabelText("Access token"), "tok")
@@ -370,6 +374,7 @@ describe("SettingsPage", () => {
           { id: "claude", baseProviderId: "claude", name: "Claude", enabled: true, primaryCandidates: [], trayReadoutLabels: [], trayLines: [] },
         ],
     })
+    await user.click(screen.getByRole("button", { name: "Providers" }))
     await user.click(screen.getByRole("button", { name: "Add account" }))
     await user.click(screen.getByRole("button", { name: "Step-by-step: where to copy tokens (opens GitHub)" }))
     expect(openUrl).toHaveBeenCalledWith(
@@ -392,8 +397,9 @@ describe("SettingsPage", () => {
     expect(screen.getByText("How obsessive are you")).toBeInTheDocument()
   })
 
-  it("renders app theme section with theme options", () => {
+  it("renders app theme section with theme options", async () => {
     renderSettings({ ...defaultProps })
+    await userEvent.click(screen.getByRole("button", { name: "Look" }))
     expect(screen.getByText("App Theme")).toBeInTheDocument()
     expect(screen.getByText("How it looks around here")).toBeInTheDocument()
     expect(screen.getByText("System")).toBeInTheDocument()
@@ -408,6 +414,7 @@ describe("SettingsPage", () => {
       ...defaultProps,
       onThemeModeChange,
     })
+    await userEvent.click(screen.getByRole("button", { name: "Look" }))
     await userEvent.click(screen.getByText("Dark"))
     expect(onThemeModeChange).toHaveBeenCalledWith("dark")
   })
@@ -418,6 +425,7 @@ describe("SettingsPage", () => {
       ...defaultProps,
       onThemeModeChange,
     })
+    await userEvent.click(screen.getByRole("button", { name: "Look" }))
     await userEvent.click(screen.getByText("Glass"))
     expect(onThemeModeChange).toHaveBeenCalledWith("glass")
   })
@@ -478,11 +486,12 @@ describe("SettingsPage", () => {
     expect(onTimeFormatModeChange).toHaveBeenCalledWith("24h")
   })
 
-  it("renders menubar icon section", () => {
+  it("renders menubar icon section", async () => {
     renderSettings({ ...defaultProps })
+    await userEvent.click(screen.getByRole("button", { name: "Tray" }))
     expect(screen.getByText("Tray / menu bar icon")).toBeInTheDocument()
     expect(
-      screen.getByText(/What shows next to the clock/i),
+      screen.getByText(/Pick the icon style below/i),
     ).toBeInTheDocument()
   })
 
@@ -492,6 +501,7 @@ describe("SettingsPage", () => {
       ...defaultProps,
       onMenubarIconStyleChange,
     })
+    await userEvent.click(screen.getByRole("button", { name: "Tray" }))
     await userEvent.click(screen.getByRole("radio", { name: "Battery bars" }))
     expect(onMenubarIconStyleChange).toHaveBeenCalledWith("bars")
   })
@@ -502,6 +512,7 @@ describe("SettingsPage", () => {
       ...defaultProps,
       onMenubarIconStyleChange,
     })
+    await userEvent.click(screen.getByRole("button", { name: "Tray" }))
     await userEvent.click(screen.getByRole("radio", { name: "Pie chart" }))
     expect(onMenubarIconStyleChange).toHaveBeenCalledWith("donut")
   })
@@ -541,6 +552,7 @@ describe("SettingsPage", () => {
       onMenubarIconStyleChange,
       onSetTrayReadout,
     })
+    await user.click(screen.getByRole("button", { name: "Tray" }))
     await user.click(screen.getByRole("radio", { name: "Pie chart" }))
     expect(screen.getByRole("dialog", { name: "Tray readout" })).toBeInTheDocument()
     await user.click(screen.getByRole("radio", { name: "Antigravity" }))
@@ -557,6 +569,7 @@ describe("SettingsPage", () => {
       ...defaultProps,
       onMenubarIconStyleChange,
     })
+    await userEvent.click(screen.getByRole("button", { name: "Tray" }))
     await userEvent.click(screen.getByRole("radio", { name: "Logo fill" }))
     await userEvent.click(screen.getByRole("radio", { name: "All logos" }))
     expect(onMenubarIconStyleChange).toHaveBeenCalledWith("logoBar")
@@ -576,6 +589,7 @@ describe("SettingsPage", () => {
       onPreferMenubarWeeklyLimitChange,
     })
 
+    await userEvent.click(screen.getByRole("button", { name: "Tray" }))
     await userEvent.click(screen.getByText("Prefer weekly limits when available"))
     expect(onPreferMenubarWeeklyLimitChange).toHaveBeenCalledWith(true)
   })
@@ -586,6 +600,7 @@ describe("SettingsPage", () => {
       ...defaultProps,
       onStartOnLoginChange,
     })
+    await userEvent.click(screen.getByRole("button", { name: "More" }))
     await userEvent.click(screen.getByText("Start on login"))
     expect(onStartOnLoginChange).toHaveBeenCalledWith(true)
   })
@@ -596,6 +611,7 @@ describe("SettingsPage", () => {
       ...defaultProps,
       onStartHiddenChange,
     })
+    await userEvent.click(screen.getByRole("button", { name: "More" }))
     await userEvent.click(screen.getByRole("checkbox", { name: "Start hidden" }))
     expect(onStartHiddenChange).toHaveBeenCalledWith(true)
   })
@@ -607,6 +623,7 @@ describe("SettingsPage", () => {
       showAccountIdentity: false,
       onShowAccountIdentityChange,
     })
+    await userEvent.click(screen.getByRole("button", { name: "More" }))
     await userEvent.click(screen.getByText("Show account identity"))
     expect(onShowAccountIdentityChange).toHaveBeenCalledWith(true)
   })
@@ -616,6 +633,7 @@ describe("SettingsPage", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true)
     renderSettings({ ...defaultProps })
 
+    await userEvent.click(screen.getByRole("button", { name: "More" }))
     await userEvent.click(screen.getByRole("button", { name: "Reset all settings" }))
 
     await waitFor(() => {
@@ -631,6 +649,7 @@ describe("SettingsPage", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true)
     renderSettings({ ...defaultProps })
 
+    await userEvent.click(screen.getByRole("button", { name: "More" }))
     await waitFor(() => {
       expect(
         screen.getByRole("checkbox", {

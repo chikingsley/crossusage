@@ -76,8 +76,6 @@ function buildProps(onRefreshAll = vi.fn()): React.ComponentProps<typeof Setting
     onAutoUpdateIntervalChange: vi.fn(),
     themeMode: "system" as const,
     onThemeModeChange: vi.fn(),
-    uiLayout: "classic" as const,
-    onUILayoutChange: vi.fn(),
     modernDensity: "regular" as const,
     onModernDensityChange: vi.fn(),
     displayMode: "used" as const,
@@ -172,6 +170,8 @@ describe("SettingsPage RemoteProbeHostSection", () => {
         <SettingsPage {...buildProps(onRefreshAll)} />
       </I18nProvider>,
     )
+
+    await user.click(screen.getByRole("button", { name: "Providers" }))
 
     const urlInput = (await screen.findByLabelText("Remote URL")) as HTMLInputElement
     const tokenInput = screen.getByLabelText("Bearer Token (optional)") as HTMLInputElement

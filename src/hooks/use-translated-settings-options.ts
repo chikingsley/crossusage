@@ -8,7 +8,6 @@ import {
   RESET_TIMER_DISPLAY_OPTIONS,
   THEME_OPTIONS,
   TIME_FORMAT_OPTIONS,
-  UI_LAYOUT_OPTIONS,
   UI_SCALE_OPTIONS,
   USAGE_ALERT_THRESHOLD_OPTIONS,
   USAGE_HISTORY_RETENTION_OPTIONS,
@@ -18,7 +17,6 @@ import {
   type ResetTimerDisplayMode,
   type ThemeMode,
   type TimeFormatMode,
-  type UILayout,
   type UIScale,
   type UsageAlertThreshold,
 } from "@/lib/settings"
@@ -43,10 +41,6 @@ export function useTranslatedSettingsOptions() {
       timeFormatOptions: TIME_FORMAT_OPTIONS.map((o) => ({
         value: o.value as TimeFormatMode,
         label: t(`settings.options.timeFormat.${o.value}`),
-      })),
-      uiLayoutOptions: UI_LAYOUT_OPTIONS.map((o) => ({
-        value: o.value as UILayout,
-        label: t(`settings.options.uiLayout.${o.value}`),
       })),
       modernDensityOptions: MODERN_DENSITY_OPTIONS.map((o) => ({
         value: o.value as ModernDensity,

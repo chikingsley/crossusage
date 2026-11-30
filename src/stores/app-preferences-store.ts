@@ -15,7 +15,6 @@ import {
   DEFAULT_START_HIDDEN,
   DEFAULT_START_ON_LOGIN,
   DEFAULT_THEME_MODE,
-  DEFAULT_UI_LAYOUT,
   DEFAULT_MODERN_DENSITY,
   DEFAULT_TIME_FORMAT_MODE,
   DEFAULT_APP_LOCALE,
@@ -35,7 +34,6 @@ import {
   type MenubarIconStyle,
   type ResetTimerDisplayMode,
   type ThemeMode,
-  type UILayout,
   type ModernDensity,
   type TimeFormatMode,
   type AppLocale,
@@ -48,7 +46,6 @@ import {
 type AppPreferencesStore = {
   autoUpdateInterval: AutoUpdateIntervalMinutes
   themeMode: ThemeMode
-  uiLayout: UILayout
   modernDensity: ModernDensity
   displayMode: DisplayMode
   resetTimerDisplayMode: ResetTimerDisplayMode
@@ -74,12 +71,10 @@ type AppPreferencesStore = {
   usageSpikeAlertEnabled: boolean
   usageSpikeAlertThresholdPct: UsageSpikeAlertThresholdPct
   reduceAnimations: boolean
-  onboardingComplete: boolean | null
   exchangeRatesRevision: number
 
   setAutoUpdateInterval: (value: AutoUpdateIntervalMinutes) => void
   setThemeMode: (value: ThemeMode) => void
-  setUILayout: (value: UILayout) => void
   setModernDensity: (value: ModernDensity) => void
   setDisplayMode: (value: DisplayMode) => void
   setResetTimerDisplayMode: (value: ResetTimerDisplayMode) => void
@@ -105,7 +100,6 @@ type AppPreferencesStore = {
   setUsageSpikeAlertEnabled: (value: boolean) => void
   setUsageSpikeAlertThresholdPct: (value: UsageSpikeAlertThresholdPct) => void
   setReduceAnimations: (value: boolean) => void
-  setOnboardingComplete: (value: boolean) => void
   bumpExchangeRatesRevision: () => void
   resetState: () => void
 }
@@ -113,7 +107,6 @@ type AppPreferencesStore = {
 const initialState = {
   autoUpdateInterval: DEFAULT_AUTO_UPDATE_INTERVAL,
   themeMode: DEFAULT_THEME_MODE,
-  uiLayout: DEFAULT_UI_LAYOUT,
   modernDensity: DEFAULT_MODERN_DENSITY,
   displayMode: DEFAULT_DISPLAY_MODE,
   resetTimerDisplayMode: DEFAULT_RESET_TIMER_DISPLAY_MODE,
@@ -139,7 +132,6 @@ const initialState = {
   usageSpikeAlertEnabled: DEFAULT_USAGE_SPIKE_ALERT_ENABLED,
   usageSpikeAlertThresholdPct: DEFAULT_USAGE_SPIKE_ALERT_THRESHOLD_PCT,
   reduceAnimations: DEFAULT_REDUCE_ANIMATIONS,
-  onboardingComplete: null as boolean | null,
   exchangeRatesRevision: 0,
 }
 
@@ -147,7 +139,6 @@ export const useAppPreferencesStore = create<AppPreferencesStore>((set) => ({
   ...initialState,
   setAutoUpdateInterval: (value) => set({ autoUpdateInterval: value }),
   setThemeMode: (value) => set({ themeMode: value }),
-  setUILayout: (value) => set({ uiLayout: value }),
   setModernDensity: (value) => set({ modernDensity: value }),
   setDisplayMode: (value) => set({ displayMode: value }),
   setResetTimerDisplayMode: (value) => set({ resetTimerDisplayMode: value }),
@@ -173,7 +164,6 @@ export const useAppPreferencesStore = create<AppPreferencesStore>((set) => ({
   setUsageSpikeAlertEnabled: (value) => set({ usageSpikeAlertEnabled: value }),
   setUsageSpikeAlertThresholdPct: (value) => set({ usageSpikeAlertThresholdPct: value }),
   setReduceAnimations: (value) => set({ reduceAnimations: value }),
-  setOnboardingComplete: (value) => set({ onboardingComplete: value }),
   bumpExchangeRatesRevision: () =>
     set((state) => ({ exchangeRatesRevision: state.exchangeRatesRevision + 1 })),
   resetState: () => set(initialState),

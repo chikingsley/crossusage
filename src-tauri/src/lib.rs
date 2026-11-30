@@ -160,6 +160,26 @@ fn take_follow_up(finished_id: Option<&str>) -> Option<PendingProbe> {
     })
 }
 
+/// Remove any leading UTF-8 BOM written by external editors/scripts so `serde_json`
+/// inside `tauri-plugin-store` never discards user settings on startup.
+fn strip_utf8_bom_if_present(path: &std::path::Path) {
+    const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
+    let Ok(bytes) = fs::read(path) else {
+        return;
+    };
+    let Some(stripped) = bytes.strip_prefix(UTF8_BOM) else {
+        return;
+    };
+    match fs::write(path, stripped) {
+        Ok(()) => log::warn!("Stripped UTF-8 BOM from settings file {}", path.display()),
+        Err(e) => log::warn!(
+            "Failed to strip UTF-8 BOM from settings file {}: {}",
+            path.display(),
+            e
+        ),
+    }
+}
+
 /// Create `~/.crossusage/config.json` on first launch if missing (proxy + optional Synthetic key).
 fn ensure_crossusage_user_config_file() {
     let Some(home) = dirs::home_dir() else {
@@ -1672,11 +1692,13 @@ pub fn run() {
 
             ensure_crossusage_user_config_file();
 
+            let app_data_dir = app.path().app_data_dir().expect("no app data dir");
+            strip_utf8_bom_if_present(&app_data_dir.join("settings.json"));
+
             track_daily_active_if_needed(app.handle());
             #[cfg(desktop)]
             spawn_daily_active_rollover_tracker(app.handle().clone());
 
-            let app_data_dir = app.path().app_data_dir().expect("no app data dir");
             // `tauri dev` often has no packaged `resource_dir()` (returns Err) — do not panic;
             // `initialize_plugins` falls back to repo `plugins/` via `find_dev_plugins_dir()` and/or
             // copies from bundled resources when a root exists (release / portable).
@@ -1938,5 +1960,30 @@ mod tests {
         let value = serde_json::Value::String("yes".to_string());
         assert!(!start_hidden_from_setting(Some(&value)));
         assert!(should_show_main_window_on_launch(false));
+    }
+
+    #[test]
+    fn strips_utf8_bom_without_modifying_clean_or_missing_files() {
+        let dir = std::env::temp_dir().join(format!(
+            "crossusage-bom-strip-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let missing = dir.join("missing.json");
+        super::strip_utf8_bom_if_present(&missing);
+        assert!(!missing.exists());
+
+        let clean = dir.join("clean.json");
+        std::fs::write(&clean, b"{\"ok\":true}\n").unwrap();
+        super::strip_utf8_bom_if_present(&clean);
+        assert_eq!(std::fs::read(&clean).unwrap(), b"{\"ok\":true}\n");
+
+        let with_bom = dir.join("with_bom.json");
+        std::fs::write(&with_bom, b"\xEF\xBB\xBF{\"ok\":true}\n").unwrap();
+        super::strip_utf8_bom_if_present(&with_bom);
+        assert_eq!(std::fs::read(&with_bom).unwrap(), b"{\"ok\":true}\n");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

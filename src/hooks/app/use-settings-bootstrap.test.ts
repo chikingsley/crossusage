@@ -23,7 +23,6 @@ const {
   loadTotalSpendMetricMock,
   loadStartOnLoginMock,
   loadThemeModeMock,
-  loadUILayoutMock,
   loadModernDensityMock,
   loadUIScaleMock,
   loadTimeFormatModeMock,
@@ -34,8 +33,6 @@ const {
   mergeStoredProviderAccountsMock,
   normalizePluginSettingsMock,
   savePluginSettingsMock,
-  resolveOnboardingCompleteMock,
-  getVersionMock,
 } = vi.hoisted(() => ({
   invokeMock: vi.fn(),
   isTauriMock: vi.fn(),
@@ -58,7 +55,6 @@ const {
   loadTotalSpendMetricMock: vi.fn(),
   loadStartOnLoginMock: vi.fn(),
   loadThemeModeMock: vi.fn(),
-  loadUILayoutMock: vi.fn(),
   loadModernDensityMock: vi.fn(),
   loadUIScaleMock: vi.fn(),
   loadTimeFormatModeMock: vi.fn(),
@@ -69,17 +65,11 @@ const {
   mergeStoredProviderAccountsMock: vi.fn(),
   normalizePluginSettingsMock: vi.fn(),
   savePluginSettingsMock: vi.fn(),
-  resolveOnboardingCompleteMock: vi.fn(),
-  getVersionMock: vi.fn(),
 }))
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: invokeMock,
   isTauri: isTauriMock,
-}))
-
-vi.mock("@tauri-apps/api/app", () => ({
-  getVersion: getVersionMock,
 }))
 
 vi.mock("@tauri-apps/plugin-autostart", () => ({
@@ -140,7 +130,6 @@ vi.mock("@/lib/settings", () => ({
   loadStartHidden: vi.fn().mockResolvedValue(false),
   loadStartOnLogin: loadStartOnLoginMock,
   loadThemeMode: loadThemeModeMock,
-  loadUILayout: loadUILayoutMock,
   loadModernDensity: loadModernDensityMock,
   loadUIScale: loadUIScaleMock,
   loadTimeFormatMode: loadTimeFormatModeMock,
@@ -154,7 +143,6 @@ vi.mock("@/lib/settings", () => ({
   loadNotifiedNewProviders: vi.fn().mockResolvedValue([]),
   saveNotifiedNewProviders: vi.fn().mockResolvedValue(undefined),
   savePluginSettings: savePluginSettingsMock,
-  resolveOnboardingComplete: resolveOnboardingCompleteMock,
 }))
 
 vi.mock("@/lib/notification", () => ({
@@ -173,7 +161,6 @@ function createArgs() {
     setPluginsMeta: vi.fn(),
     setAutoUpdateInterval: vi.fn(),
     setThemeMode: vi.fn(),
-    setUILayout: vi.fn(),
     setModernDensity: vi.fn(),
     setDisplayMode: vi.fn(),
     setResetTimerDisplayMode: vi.fn(),
@@ -198,7 +185,6 @@ function createArgs() {
     setUsagePaceAlertEnabled: vi.fn(),
     setUsageSpikeAlertEnabled: vi.fn(),
     setUsageSpikeAlertThresholdPct: vi.fn(),
-    setOnboardingComplete: vi.fn(),
     setLoadingForPlugins: vi.fn(),
     setErrorForPlugins: vi.fn(),
     startBatch: vi.fn().mockResolvedValue(undefined),
@@ -228,7 +214,6 @@ describe("useSettingsBootstrap", () => {
     loadTotalSpendMetricMock.mockReset()
     loadStartOnLoginMock.mockReset()
     loadThemeModeMock.mockReset()
-    loadUILayoutMock.mockReset()
     loadModernDensityMock.mockReset()
     loadUIScaleMock.mockReset()
     loadTimeFormatModeMock.mockReset()
@@ -239,9 +224,6 @@ describe("useSettingsBootstrap", () => {
     mergeStoredProviderAccountsMock.mockReset()
     normalizePluginSettingsMock.mockReset()
     savePluginSettingsMock.mockReset()
-    resolveOnboardingCompleteMock.mockReset()
-    getVersionMock.mockReset()
-    getVersionMock.mockResolvedValue("1.1.0")
 
     isTauriMock.mockReturnValue(true)
     isAutostartEnabledMock.mockResolvedValue(true)
@@ -263,7 +245,6 @@ describe("useSettingsBootstrap", () => {
     arePluginSettingsEqualMock.mockReturnValue(true)
     loadAutoUpdateIntervalMock.mockResolvedValue(15)
     loadThemeModeMock.mockResolvedValue("dark")
-    loadUILayoutMock.mockResolvedValue("classic")
     loadModernDensityMock.mockResolvedValue("regular")
     loadDisplayModeMock.mockResolvedValue("used")
     loadResetTimerDisplayModeMock.mockResolvedValue("relative")
@@ -281,7 +262,6 @@ describe("useSettingsBootstrap", () => {
     loadTotalSpendMetricMock.mockResolvedValue("apiSpend")
     migrateLegacyTraySettingsMock.mockResolvedValue(undefined)
     savePluginSettingsMock.mockResolvedValue(undefined)
-    resolveOnboardingCompleteMock.mockResolvedValue(true)
     getEnabledPluginIdsMock.mockReturnValue(["codex"])
   })
 
@@ -316,20 +296,6 @@ describe("useSettingsBootstrap", () => {
       )
       expect(savePluginSettingsMock).toHaveBeenCalledWith({ order: ["devin"], disabled: [] })
       expect(args.startBatch).toHaveBeenCalledWith(["devin"])
-    })
-  })
-
-  it("sets onboarding preference from resolveOnboardingComplete", async () => {
-    resolveOnboardingCompleteMock.mockResolvedValueOnce(false)
-    const args = createArgs()
-    renderHook(() => useSettingsBootstrap(args))
-
-    await waitFor(() => {
-      expect(resolveOnboardingCompleteMock).toHaveBeenCalledWith(
-        { order: ["codex"], disabled: [] },
-        "1.1.0",
-      )
-      expect(args.setOnboardingComplete).toHaveBeenCalledWith(false)
     })
   })
 

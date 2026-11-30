@@ -1,15 +1,8 @@
 import { useShallow } from "zustand/react/shallow"
-import { OverviewPage } from "@/pages/overview"
-import { ProviderDetailPage } from "@/pages/provider-detail"
-import { PollsPage } from "@/pages/polls"
 import { SettingsPage, type ProviderAccountCredentialInput } from "@/pages/settings"
-import type { DisplayPluginState } from "@/hooks/app/use-app-plugin-views"
 import type { SettingsPluginState } from "@/hooks/app/use-settings-plugin-list"
 import type { TraySettingsPreview } from "@/hooks/app/use-tray-icon"
-import { useAppPluginStore } from "@/stores/app-plugin-store"
 import { useAppPreferencesStore } from "@/stores/app-preferences-store"
-import { useAppUiStore } from "@/stores/app-ui-store"
-import { useProductPollsStore } from "@/stores/product-polls-store"
 import type {
   AutoUpdateIntervalMinutes,
   DisplayMode,
@@ -21,16 +14,13 @@ import type {
   TimeFormatMode,
   AppLocale,
   DisplayCurrency,
-  UILayout,
   UIScale,
   UsageAlertSound,
   UsageAlertThreshold,
 } from "@/lib/settings"
 
 type AppContentDerivedProps = {
-  displayPlugins: DisplayPluginState[]
   settingsPlugins: SettingsPluginState[]
-  selectedPlugin: DisplayPluginState | null
 }
 
 export type AppContentActionProps = {
@@ -46,7 +36,6 @@ export type AppContentActionProps = {
   onRemoveProviderAccount: (id: string) => void
   onAutoUpdateIntervalChange: (value: AutoUpdateIntervalMinutes) => void
   onThemeModeChange: (mode: ThemeMode) => void
-  onUILayoutChange: (layout: UILayout) => void
   onModernDensityChange: (density: ModernDensity) => void
   onDisplayModeChange: (mode: DisplayMode) => void
   onResetTimerDisplayModeChange: (mode: ResetTimerDisplayMode) => void
@@ -75,16 +64,10 @@ export type AppContentActionProps = {
   cursorRequestsLineAvailable: boolean | null
 }
 
-export type AppContentProps = AppContentDerivedProps &
-  AppContentActionProps & {
-    viewOverride?: "home" | "settings" | "polls"
-  }
+export type AppContentProps = AppContentDerivedProps & AppContentActionProps
 
 export function AppContent({
-  displayPlugins,
   settingsPlugins,
-  selectedPlugin,
-  onRetryPlugin,
   onReorder,
   onToggle,
   onTrayLineToggle,
@@ -94,11 +77,9 @@ export function AppContent({
   onRemoveProviderAccount,
   onAutoUpdateIntervalChange,
   onThemeModeChange,
-  onUILayoutChange,
   onModernDensityChange,
   onDisplayModeChange,
   onResetTimerDisplayModeChange,
-  onResetTimerDisplayModeToggle,
   onTimeFormatModeChange,
   onAppLocaleChange,
   onDisplayCurrencyChange,
@@ -121,18 +102,7 @@ export function AppContent({
   onSetTrayReadout,
   onRefreshAll,
   cursorRequestsLineAvailable,
-  viewOverride,
 }: AppContentProps) {
-  const { activeView } = useAppUiStore(
-    useShallow((state) => ({
-      activeView: state.activeView,
-    }))
-  )
-  const resolvedView = viewOverride ?? activeView
-  const pollsVisitNonce = useProductPollsStore((state) => state.pollsVisitNonce)
-
-  const pluginSettings = useAppPluginStore((state) => state.pluginSettings)
-
   const {
     displayMode,
     resetTimerDisplayMode,
@@ -155,7 +125,6 @@ export function AppContent({
     usageSpikeAlertThresholdPct,
     uiScale,
     showAccountIdentity,
-    uiLayout,
     modernDensity,
   } = useAppPreferencesStore(
     useShallow((state) => ({
@@ -180,40 +149,12 @@ export function AppContent({
       usageSpikeAlertThresholdPct: state.usageSpikeAlertThresholdPct,
       uiScale: state.uiScale,
       showAccountIdentity: state.showAccountIdentity,
-      uiLayout: state.uiLayout,
       modernDensity: state.modernDensity,
     }))
   )
 
-  if (resolvedView === "home") {
-    return (
-      <div key="home" className="motion-view">
-      <OverviewPage
-        plugins={displayPlugins}
-        pluginSettings={pluginSettings}
-        preferWeeklyLimit={preferMenubarWeeklyLimit}
-        onRetryPlugin={onRetryPlugin}
-        displayMode={displayMode}
-        resetTimerDisplayMode={resetTimerDisplayMode}
-        timeFormatMode={timeFormatMode}
-        onResetTimerDisplayModeToggle={onResetTimerDisplayModeToggle}
-        showAccountIdentity={showAccountIdentity}
-      />
-      </div>
-    )
-  }
-
-  if (resolvedView === "polls") {
-    return (
-      <div key={`polls-${pollsVisitNonce}`} className="motion-view">
-        <PollsPage />
-      </div>
-    )
-  }
-
-  if (resolvedView === "settings") {
-    return (
-      <div key="settings" className="motion-view">
+  return (
+    <div key="settings" className="motion-view">
       <SettingsPage
         plugins={settingsPlugins}
         onReorder={onReorder}
@@ -227,8 +168,6 @@ export function AppContent({
         onAutoUpdateIntervalChange={onAutoUpdateIntervalChange}
         themeMode={themeMode}
         onThemeModeChange={onThemeModeChange}
-        uiLayout={uiLayout}
-        onUILayoutChange={onUILayoutChange}
         modernDensity={modernDensity}
         onModernDensityChange={onModernDensityChange}
         displayMode={displayMode}
@@ -274,27 +213,7 @@ export function AppContent({
         onSetTrayReadout={onSetTrayReadout}
         onRefreshAll={onRefreshAll}
         cursorRequestsLineAvailable={cursorRequestsLineAvailable}
-        presentation={uiLayout === "modern" ? "modern" : "classic"}
       />
-      </div>
-    )
-  }
-
-  const handleRetry = selectedPlugin
-    ? () => onRetryPlugin(selectedPlugin.meta.id)
-    : /* v8 ignore next */ undefined
-
-  return (
-    <div key={selectedPlugin?.meta.id ?? "detail"} className="motion-view">
-    <ProviderDetailPage
-      plugin={selectedPlugin}
-      onRetry={handleRetry}
-      displayMode={displayMode}
-      resetTimerDisplayMode={resetTimerDisplayMode}
-      timeFormatMode={timeFormatMode}
-      onResetTimerDisplayModeToggle={onResetTimerDisplayModeToggle}
-      showAccountIdentity={showAccountIdentity}
-    />
     </div>
   )
 }

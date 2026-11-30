@@ -1,6 +1,6 @@
 import { buildMenuBarContent } from "@/lib/menu-bar-content"
 import type { PluginMeta, PluginOutput } from "@/lib/plugin-types"
-import type { DisplayMode, PluginSettings, UILayout } from "@/lib/settings"
+import type { DisplayMode, PluginSettings } from "@/lib/settings"
 import { getTrayPrimaryBars, type TrayPrimaryBar } from "@/lib/tray-primary-progress"
 
 type PluginState = {
@@ -9,9 +9,8 @@ type PluginState = {
   error: string | null
 }
 
-/** Modern: pinned metrics first; fall back to classic tray lines when pins are empty or still loading. */
+/** Pinned metrics first; fall back to default tray lines when pins are empty or still loading. */
 export function resolveTrayBarsForLayout(args: {
-  uiLayout: UILayout
   pinnedMetricIds: string[]
   pluginsMeta: PluginMeta[]
   pluginSettings: PluginSettings
@@ -22,7 +21,6 @@ export function resolveTrayBarsForLayout(args: {
   pluginId?: string
 }): TrayPrimaryBar[] {
   const {
-    uiLayout,
     pinnedMetricIds,
     pluginsMeta,
     pluginSettings,
@@ -33,17 +31,15 @@ export function resolveTrayBarsForLayout(args: {
     pluginId,
   } = args
 
-  if (uiLayout === "modern") {
-    const pinBars = buildMenuBarContent({
-      pinnedMetricIds,
-      pluginsMeta,
-      pluginSettings,
-      pluginStates,
-      displayMode,
-    })
-    const scoped = pluginId ? pinBars.filter((bar) => bar.id === pluginId) : pinBars
-    if (scoped.length > 0) return scoped.slice(0, maxBars)
-  }
+  const pinBars = buildMenuBarContent({
+    pinnedMetricIds,
+    pluginsMeta,
+    pluginSettings,
+    pluginStates,
+    displayMode,
+  })
+  const scoped = pluginId ? pinBars.filter((bar) => bar.id === pluginId) : pinBars
+  if (scoped.length > 0) return scoped.slice(0, maxBars)
 
   return getTrayPrimaryBars({
     pluginsMeta,

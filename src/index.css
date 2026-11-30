@@ -255,14 +255,6 @@ html:not(.tauri-popover) .app-panel-surface::after {
   box-shadow: -5px -5px 12px rgba(0, 0, 0, 0.24);
 }
 
-.app-side-nav {
-  background: var(--muted);
-}
-
-:root.dark .app-side-nav {
-  background: var(--card);
-}
-
 .app-main-pane {
   background: var(--card);
 }
@@ -457,20 +449,6 @@ html:not(.tauri-popover) .app-panel-surface::after {
     opacity: var(--glass-panel-shimmer-opacity);
   }
 
-  :root.glass .app-side-nav {
-    background: var(--glass-nav-fill);
-    backdrop-filter: blur(var(--glass-nav-blur)) saturate(var(--glass-nav-sat))
-      contrast(var(--glass-nav-contrast));
-    -webkit-backdrop-filter: blur(var(--glass-nav-blur)) saturate(var(--glass-nav-sat))
-      contrast(var(--glass-nav-contrast));
-    border-right: 1px solid var(--glass-nav-border);
-    box-shadow:
-      inset -1px 0 0 var(--glass-nav-inset-v),
-      inset 0 1px 0 var(--glass-nav-inset-h);
-    position: relative;
-    overflow: hidden;
-  }
-
   :root.glass .app-main-pane {
     background: var(--glass-main-fill);
     backdrop-filter: blur(var(--glass-main-blur)) saturate(var(--glass-main-sat))
@@ -557,18 +535,6 @@ html:not(.tauri-popover) .app-panel-surface::after {
 
   :root.dark.glass .app-panel-surface {
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
-  }
-
-  :root.glass .app-side-nav {
-    background: var(--muted);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    border-right: 1px solid var(--border);
-    box-shadow: none;
-  }
-
-  :root.dark.glass .app-side-nav {
-    background: var(--card);
   }
 
   :root.glass .app-main-pane {

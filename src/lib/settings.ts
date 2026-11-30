@@ -53,8 +53,6 @@ export {
 
 export type MenubarIconStyle = "provider" | "logoBar" | "logoGrid" | "bars" | "donut";
 
-export type UILayout = "classic" | "modern";
-
 export type ModernDensity = "regular" | "compact";
 
 export type GlobalShortcut = string | null;
@@ -110,10 +108,6 @@ const TOTAL_SPEND_METRIC_KEY = "totalSpendMetric";
 const SHOW_ACCOUNT_IDENTITY_KEY = "showAccountIdentity";
 const PERSIST_USAGE_HISTORY_KEY = "persistUsageHistory";
 const USAGE_HISTORY_RETENTION_DAYS_KEY = "usageHistoryRetentionDays";
-const ONBOARDING_COMPLETE_V1_KEY = "onboardingCompleteV1";
-/** App version string when user last completed the dual-UI onboarding wizard. */
-const DUAL_UI_ONBOARDING_VERSION_KEY = "dualUiOnboardingVersion";
-const UI_LAYOUT_KEY = "uiLayout";
 const MODERN_LAYOUT_KEY = "modernLayout";
 const MODERN_DENSITY_KEY = "modernDensity";
 
@@ -148,11 +142,6 @@ export const UI_SCALE_OPTIONS: { value: UIScale; label: string }[] = [
   { value: "compact", label: "Compact" },
 ];
 
-export const UI_LAYOUT_OPTIONS: { value: UILayout; label: string }[] = [
-  { value: "classic", label: "Classic" },
-  { value: "modern", label: "Modern" },
-];
-
 export const MODERN_DENSITY_OPTIONS: { value: ModernDensity; label: string }[] = [
   { value: "regular", label: "Regular" },
   { value: "compact", label: "Compact" },
@@ -162,7 +151,6 @@ export const DEFAULT_SHOW_TRAY_ICON = true;
 export const DEFAULT_SHOW_TRAY_INSIGHT = true;
 export const DEFAULT_SHOW_TOTAL_SPEND = true;
 export const DEFAULT_TOTAL_SPEND_METRIC = "apiSpend";
-export const DEFAULT_UI_LAYOUT: UILayout = "classic";
 export const DEFAULT_MODERN_DENSITY: ModernDensity = "regular";
 export const DEFAULT_SHOW_ACCOUNT_IDENTITY = true;
 /** `0` = keep forever (row cap still applies in SQLite). */
@@ -456,29 +444,6 @@ export function listNewlyBundledPluginIds(
 ): string[] {
   const seen = new Set(storedOrder.map((id) => id.trim()).filter(Boolean));
   return plugins.map((p) => p.id).filter((id) => id && !seen.has(id));
-}
-
-/** On first-run onboarding, enable starter trio + any provider that already probed successfully. */
-export function enableDetectedProvidersOnOnboarding(
-  settings: PluginSettings,
-  pluginStates: Record<string, { data?: unknown; error?: string | null } | undefined>,
-): PluginSettings {
-  const toEnable = new Set<string>()
-  for (const id of settings.order) {
-    const baseId = getBaseProviderId(id, settings)
-    if (DEFAULT_ENABLED_PLUGINS.has(baseId)) {
-      toEnable.add(id)
-      continue
-    }
-    const state = pluginStates[id]
-    if (state?.data && !state?.error) {
-      toEnable.add(id)
-    }
-  }
-  return {
-    ...settings,
-    disabled: settings.disabled.filter((id) => !toEnable.has(id)),
-  }
 }
 
 export function arePluginSettingsEqual(
@@ -1105,54 +1070,10 @@ export async function saveUsageHistoryRetentionDays(value: number): Promise<void
   await store.save();
 }
 
-/**
- * Whether to skip the onboarding wizard.
- * Show wizard when `dualUiOnboardingVersion` !== current app version (first install or after update).
- * Settings.json is preserved — only the version key is written on completion.
- */
-export async function resolveOnboardingComplete(
-  _storedPluginSettings: PluginSettings,
-  appVersion: string,
-): Promise<boolean> {
-  const seenVersion = await store.get<unknown>(DUAL_UI_ONBOARDING_VERSION_KEY);
-  if (typeof seenVersion === "string" && seenVersion === appVersion) {
-    return true;
-  }
-  return false;
-}
-
-export async function saveDualUiOnboardingComplete(appVersion: string): Promise<void> {
-  await store.set(ONBOARDING_COMPLETE_V1_KEY, true);
-  await store.set(DUAL_UI_ONBOARDING_VERSION_KEY, appVersion);
-  await store.save();
-}
-
-/** @deprecated Use saveDualUiOnboardingComplete — kept for direct v1 writes */
-export async function saveOnboardingCompleteV1(done: boolean): Promise<void> {
-  await store.set(ONBOARDING_COMPLETE_V1_KEY, done);
-  await store.save();
-}
-
-const UI_LAYOUTS: UILayout[] = ["classic", "modern"];
 const MODERN_DENSITIES: ModernDensity[] = ["regular", "compact"];
-
-function isUILayout(value: unknown): value is UILayout {
-  return typeof value === "string" && UI_LAYOUTS.includes(value as UILayout);
-}
 
 function isModernDensity(value: unknown): value is ModernDensity {
   return typeof value === "string" && MODERN_DENSITIES.includes(value as ModernDensity);
-}
-
-export async function loadUILayout(): Promise<UILayout> {
-  const stored = await store.get<unknown>(UI_LAYOUT_KEY);
-  if (isUILayout(stored)) return stored;
-  return DEFAULT_UI_LAYOUT;
-}
-
-export async function saveUILayout(value: UILayout): Promise<void> {
-  await store.set(UI_LAYOUT_KEY, value);
-  await store.save();
 }
 
 export async function loadModernLayout(): Promise<ModernLayoutState> {
@@ -1290,7 +1211,6 @@ export async function resetAllUserPreferences(): Promise<void> {
   await store.set(SHOW_TOTAL_SPEND_KEY, DEFAULT_SHOW_TOTAL_SPEND);
   await store.set(TOTAL_SPEND_METRIC_KEY, DEFAULT_TOTAL_SPEND_METRIC);
   await store.set(SHOW_ACCOUNT_IDENTITY_KEY, DEFAULT_SHOW_ACCOUNT_IDENTITY);
-  await store.set(UI_LAYOUT_KEY, DEFAULT_UI_LAYOUT);
   await store.set(MODERN_DENSITY_KEY, DEFAULT_MODERN_DENSITY);
   await store.set(MODERN_LAYOUT_KEY, EMPTY_MODERN_LAYOUT);
   await store.set(PERSIST_USAGE_HISTORY_KEY, false);

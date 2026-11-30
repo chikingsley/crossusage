@@ -1,5 +1,5 @@
-## CrossUsage 1.6.5
+## CrossUsage 1.6.6
 
-- Removed glowing title shadows, cursor spotlights, floating cards, and background FX while keeping gentle status-dot breathing.
-- Replaced abbreviated pace unit suffixes with plain-English tooltip phrasing (`Burning X% per day/hour (safe pace: Y% per day/hour)`) and extracted shared rate-formatting logic.
-- Resolved all Rust Clippy and Windows/Linux compiler warnings and added strict `tsc --noUnusedLocals --noUnusedParameters` + `cargo clippy -- -D warnings` gates to `scripts/release-windows.sh`.
+- Removed Classic view and the version-triggered onboarding wizard so Modern view is used everywhere and settings persist across updates.
+- Added a startup UTF-8 BOM sanitizer for `settings.json` so external editors or scripts writing BOM headers cannot trigger settings resets.
+- Preserved tray navigation and Escape-to-hide behavior directly in Modern view.

@@ -1,6 +1,13 @@
 import { useEffect, useMemo } from "react"
-import type { ActiveView, NavPlugin } from "@/components/side-nav"
+import type { ActiveView } from "@/stores/app-ui-store"
 import type { PluginMeta } from "@/lib/plugin-types"
+
+export type NavPlugin = {
+  id: string
+  name: string
+  iconUrl: string
+  brandColor?: string
+}
 import { getProviderInstanceMeta, type PluginSettings } from "@/lib/settings"
 import type { PluginState } from "@/hooks/app/types"
 

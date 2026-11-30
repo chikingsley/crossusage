@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react"
-import { getVersion } from "@tauri-apps/api/app"
 import { invoke } from "@tauri-apps/api/core"
 import { useShallow } from "zustand/react/shallow"
-import { AppShell } from "@/components/app/app-shell"
 import { ModernShell } from "@/components/app/modern-shell"
 import { useAppPluginViews } from "@/hooks/app/use-app-plugin-views"
 import { useProbe } from "@/hooks/app/use-probe"
@@ -20,19 +18,12 @@ import { useNotificationFocus } from "@/hooks/app/use-notification-focus"
 import { useAppUpdate } from "@/hooks/use-app-update"
 import {
   buildProviderInstanceId,
-  enableDetectedProvidersOnOnboarding,
   getBaseProviderId,
   getProviderInstanceLabel,
   insertProviderInstanceInOrder,
   normalizePluginSettings,
-  REFRESH_COOLDOWN_MS,
-  DEFAULT_UI_LAYOUT,
-  saveDualUiOnboardingComplete,
   savePluginSettings,
-  saveUILayout,
-  type UILayout,
 } from "@/lib/settings"
-import { type PluginContextAction } from "@/components/side-nav"
 import type { PluginOutput } from "@/lib/plugin-types"
 import { useAppPluginStore } from "@/stores/app-plugin-store"
 import { useAppPreferencesStore } from "@/stores/app-preferences-store"
@@ -78,8 +69,6 @@ function App() {
     setAutoUpdateInterval,
     themeMode,
     setThemeMode,
-    uiLayout,
-    setUILayout,
     setModernDensity,
     displayMode,
     setDisplayMode,
@@ -109,16 +98,12 @@ function App() {
     setShowTrayInsight,
     setShowTotalSpend,
     setTotalSpendMetric,
-    onboardingComplete,
-    setOnboardingComplete,
   } = useAppPreferencesStore(
     useShallow((state) => ({
       autoUpdateInterval: state.autoUpdateInterval,
       setAutoUpdateInterval: state.setAutoUpdateInterval,
       themeMode: state.themeMode,
       setThemeMode: state.setThemeMode,
-      uiLayout: state.uiLayout,
-      setUILayout: state.setUILayout,
       setModernDensity: state.setModernDensity,
       displayMode: state.displayMode,
       setDisplayMode: state.setDisplayMode,
@@ -148,8 +133,6 @@ function App() {
       setShowTrayInsight: state.setShowTrayInsight,
       setShowTotalSpend: state.setShowTotalSpend,
       setTotalSpendMetric: state.setTotalSpendMetric,
-      onboardingComplete: state.onboardingComplete,
-      setOnboardingComplete: state.setOnboardingComplete,
     }))
   )
 
@@ -189,7 +172,6 @@ function App() {
     menubarIconStyle,
     preferMenubarWeeklyLimit,
     activeView,
-    uiLayout,
   })
 
   useEffect(() => {
@@ -203,7 +185,6 @@ function App() {
     setPluginsMeta,
     setAutoUpdateInterval,
     setThemeMode,
-    setUILayout,
     setModernDensity,
     setDisplayMode,
     setMenubarIconStyle,
@@ -228,7 +209,6 @@ function App() {
     setUsagePaceAlertEnabled,
     setUsageSpikeAlertEnabled,
     setUsageSpikeAlertThresholdPct,
-    setOnboardingComplete,
     setLoadingForPlugins,
     setErrorForPlugins,
     startBatch,
@@ -240,7 +220,6 @@ function App() {
 
   const {
     handleThemeModeChange,
-    handleUILayoutChange,
     handleModernDensityChange,
     handleDisplayModeChange,
     handleResetTimerDisplayModeChange,
@@ -261,7 +240,6 @@ function App() {
     handleUsageSpikeAlertThresholdPctChange,
   } = useSettingsDisplayActions({
     setThemeMode,
-    setUILayout,
     setModernDensity,
     setDisplayMode,
     resetTimerDisplayMode,
@@ -358,101 +336,13 @@ function App() {
     scheduleTrayIconUpdate,
   ])
 
-  const { displayPlugins, navPlugins, selectedPlugin } = useAppPluginViews({
+  const { displayPlugins } = useAppPluginViews({
     activeView,
     setActiveView,
     pluginSettings,
     pluginsMeta,
     pluginStates,
   })
-
-  const showOnboardingWizard = onboardingComplete === false && pluginSettings !== null
-
-  const handleOnboardingComplete = useCallback(
-    (layout: UILayout) => {
-      const nextPluginSettings =
-        pluginSettings != null
-          ? enableDetectedProvidersOnOnboarding(pluginSettings, pluginStates)
-          : null
-      void getVersion()
-        .then((appVersion) => {
-          const saves: Promise<void>[] = [saveUILayout(layout), saveDualUiOnboardingComplete(appVersion)]
-          if (nextPluginSettings) {
-            saves.push(savePluginSettings(nextPluginSettings))
-          }
-          return Promise.all(saves)
-        })
-        .then(() => {
-          setUILayout(layout)
-          if (nextPluginSettings) {
-            setPluginSettings(nextPluginSettings)
-          }
-          setOnboardingComplete(true)
-          setActiveView("settings")
-        })
-        .catch((error) => {
-          console.error("Failed to save onboarding completion:", error)
-        })
-    },
-    [pluginSettings, pluginStates, setActiveView, setOnboardingComplete, setPluginSettings, setUILayout],
-  )
-
-  const handleOnboardingSkip = useCallback(() => {
-    void getVersion()
-      .then((appVersion) =>
-        Promise.all([
-          saveUILayout(DEFAULT_UI_LAYOUT),
-          saveDualUiOnboardingComplete(appVersion),
-        ]),
-      )
-      .then(() => {
-        setUILayout(DEFAULT_UI_LAYOUT)
-        setOnboardingComplete(true)
-      })
-      .catch((error) => {
-        console.error("Failed to save onboarding completion:", error)
-      })
-  }, [setOnboardingComplete, setUILayout])
-
-  const handlePluginContextAction = useCallback(
-    (pluginId: string, action: PluginContextAction) => {
-      if (action === "reload") {
-        handleRetryPlugin(pluginId)
-        return
-      }
-
-      const currentSettings = pluginSettingsRef.current
-      if (!currentSettings) return
-      const alreadyDisabled = currentSettings.disabled.includes(pluginId)
-      if (alreadyDisabled) return
-
-      const nextSettings = {
-        ...currentSettings,
-        disabled: [...currentSettings.disabled, pluginId],
-      }
-      setPluginSettings(nextSettings)
-      scheduleTrayIconUpdate("settings", TRAY_SETTINGS_DEBOUNCE_MS)
-      void savePluginSettings(nextSettings).catch((error) => {
-        console.error("Failed to save plugin toggle:", error)
-      })
-
-      if (activeView === pluginId) {
-        setActiveView("home")
-      }
-    },
-    [activeView, handleRetryPlugin, scheduleTrayIconUpdate, setActiveView, setPluginSettings]
-  )
-
-  const isPluginRefreshAvailable = useCallback(
-    (pluginId: string) => {
-      const pluginState = pluginStates[pluginId]
-      if (!pluginState) return true
-      if (pluginState.loading) return false
-      if (!pluginState.lastManualRefreshAt) return true
-      return Date.now() - pluginState.lastManualRefreshAt >= REFRESH_COOLDOWN_MS
-    },
-    [pluginStates]
-  )
 
   const saveProviderAccountCredentials = useCallback(
     async (args: {
@@ -664,77 +554,56 @@ function App() {
     [activeView, pluginSettings, scheduleTrayIconUpdate, setActiveView, setPluginSettings]
   )
 
-  const shellProps = {
-    onRefreshAll: handleRefreshAll,
-    displayPlugins,
-    settingsPlugins,
-    autoUpdateNextAt,
-    updateStatus,
-    onUpdateInstall: triggerInstall,
-    onUpdateCheck: checkForUpdates,
-    showOnboardingWizard,
-    onOnboardingComplete: handleOnboardingComplete,
-    onOnboardingSkip: handleOnboardingSkip,
-    appContentProps: {
-      onRetryPlugin: handleRetryPlugin,
-      onReorder: handleReorder,
-      onToggle: handleToggle,
-      onTrayLineToggle: handleTrayLineToggle,
-      onDashboardMetricToggle: handleDashboardMetricToggle,
-      onProviderDashboardMetrics: handleProviderDashboardMetrics,
-      onAddProviderAccount: handleAddProviderAccount,
-      onUpdateProviderAccountCredentials: handleUpdateProviderAccountCredentials,
-      onRenameProviderAccount: handleRenameProviderAccount,
-      onRemoveProviderAccount: handleRemoveProviderAccount,
-      onAutoUpdateIntervalChange: handleAutoUpdateIntervalChange,
-      onThemeModeChange: handleThemeModeChange,
-      onUILayoutChange: handleUILayoutChange,
-      onModernDensityChange: handleModernDensityChange,
-      onDisplayModeChange: handleDisplayModeChange,
-      onResetTimerDisplayModeChange: handleResetTimerDisplayModeChange,
-      onResetTimerDisplayModeToggle: handleResetTimerDisplayModeToggle,
-      onTimeFormatModeChange: handleTimeFormatModeChange,
-      onAppLocaleChange: handleAppLocaleChange,
-      onDisplayCurrencyChange: handleDisplayCurrencyChange,
-      onMenubarIconStyleChange: handleMenubarIconStyleChange,
-      onPreferMenubarWeeklyLimitChange: handlePreferMenubarWeeklyLimitChange,
-      traySettingsPreview,
-      onGlobalShortcutChange: handleGlobalShortcutChange,
-      onStartHiddenChange: handleStartHiddenChange,
-      onStartOnLoginChange: handleStartOnLoginChange,
-      startOnLoginError,
-      onUsageAlertEnabledChange: handleUsageAlertEnabledChange,
-      onUsageAlertThresholdChange: handleUsageAlertThresholdChange,
-      onUsageAlertCustomThresholdChange: handleUsageAlertCustomThresholdChange,
-      onUsageAlertSoundChange: handleUsageAlertSoundChange,
-      onUsagePaceAlertEnabledChange: handleUsagePaceAlertEnabledChange,
-      onUsageSpikeAlertEnabledChange: handleUsageSpikeAlertEnabledChange,
-      onUsageSpikeAlertThresholdPctChange: handleUsageSpikeAlertThresholdPctChange,
-      onUIScaleChange: handleUIScaleChange,
-      onShowAccountIdentityChange: handleShowAccountIdentityChange,
-      onSetTrayReadout: handleSetTrayReadout,
-      onRefreshAll: handleRefreshAll,
-      cursorRequestsLineAvailable,
-    },
-  }
-
-  if (uiLayout === "modern") {
-    return (
-      <ModernShell
-        {...shellProps}
-        preferWeeklyLimit={preferMenubarWeeklyLimit}
-      />
-    )
-  }
-
   return (
-    <AppShell
-      {...shellProps}
-      navPlugins={navPlugins}
-      selectedPlugin={selectedPlugin}
-      onPluginContextAction={handlePluginContextAction}
-      isPluginRefreshAvailable={isPluginRefreshAvailable}
-      onNavReorder={handleReorder}
+    <ModernShell
+      onRefreshAll={handleRefreshAll}
+      displayPlugins={displayPlugins}
+      settingsPlugins={settingsPlugins}
+      autoUpdateNextAt={autoUpdateNextAt}
+      updateStatus={updateStatus}
+      onUpdateInstall={triggerInstall}
+      onUpdateCheck={checkForUpdates}
+      preferWeeklyLimit={preferMenubarWeeklyLimit}
+      appContentProps={{
+        onRetryPlugin: handleRetryPlugin,
+        onReorder: handleReorder,
+        onToggle: handleToggle,
+        onTrayLineToggle: handleTrayLineToggle,
+        onDashboardMetricToggle: handleDashboardMetricToggle,
+        onProviderDashboardMetrics: handleProviderDashboardMetrics,
+        onAddProviderAccount: handleAddProviderAccount,
+        onUpdateProviderAccountCredentials: handleUpdateProviderAccountCredentials,
+        onRenameProviderAccount: handleRenameProviderAccount,
+        onRemoveProviderAccount: handleRemoveProviderAccount,
+        onAutoUpdateIntervalChange: handleAutoUpdateIntervalChange,
+        onThemeModeChange: handleThemeModeChange,
+        onModernDensityChange: handleModernDensityChange,
+        onDisplayModeChange: handleDisplayModeChange,
+        onResetTimerDisplayModeChange: handleResetTimerDisplayModeChange,
+        onResetTimerDisplayModeToggle: handleResetTimerDisplayModeToggle,
+        onTimeFormatModeChange: handleTimeFormatModeChange,
+        onAppLocaleChange: handleAppLocaleChange,
+        onDisplayCurrencyChange: handleDisplayCurrencyChange,
+        onMenubarIconStyleChange: handleMenubarIconStyleChange,
+        onPreferMenubarWeeklyLimitChange: handlePreferMenubarWeeklyLimitChange,
+        traySettingsPreview,
+        onGlobalShortcutChange: handleGlobalShortcutChange,
+        onStartHiddenChange: handleStartHiddenChange,
+        onStartOnLoginChange: handleStartOnLoginChange,
+        startOnLoginError,
+        onUsageAlertEnabledChange: handleUsageAlertEnabledChange,
+        onUsageAlertThresholdChange: handleUsageAlertThresholdChange,
+        onUsageAlertCustomThresholdChange: handleUsageAlertCustomThresholdChange,
+        onUsageAlertSoundChange: handleUsageAlertSoundChange,
+        onUsagePaceAlertEnabledChange: handleUsagePaceAlertEnabledChange,
+        onUsageSpikeAlertEnabledChange: handleUsageSpikeAlertEnabledChange,
+        onUsageSpikeAlertThresholdPctChange: handleUsageSpikeAlertThresholdPctChange,
+        onUIScaleChange: handleUIScaleChange,
+        onShowAccountIdentityChange: handleShowAccountIdentityChange,
+        onSetTrayReadout: handleSetTrayReadout,
+        onRefreshAll: handleRefreshAll,
+        cursorRequestsLineAvailable,
+      }}
     />
   )
 }

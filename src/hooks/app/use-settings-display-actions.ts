@@ -8,7 +8,6 @@ import {
   saveResetTimerDisplayMode,
   saveShowAccountIdentity,
   saveThemeMode,
-  saveUILayout,
   saveModernDensity,
   saveTimeFormatMode,
   saveAppLocale,
@@ -24,7 +23,6 @@ import {
   type MenubarIconStyle,
   type ResetTimerDisplayMode,
   type ThemeMode,
-  type UILayout,
   type ModernDensity,
   type TimeFormatMode,
   type AppLocale,
@@ -39,7 +37,6 @@ type ScheduleTrayIconUpdate = (reason: "probe" | "settings" | "init", delayMs?: 
 
 type UseSettingsDisplayActionsArgs = {
   setThemeMode: (value: ThemeMode) => void
-  setUILayout: (value: UILayout) => void
   setModernDensity: (value: ModernDensity) => void
   setDisplayMode: (value: DisplayMode) => void
   resetTimerDisplayMode: ResetTimerDisplayMode
@@ -63,7 +60,6 @@ type UseSettingsDisplayActionsArgs = {
 
 export function useSettingsDisplayActions({
   setThemeMode,
-  setUILayout,
   setModernDensity,
   setDisplayMode,
   resetTimerDisplayMode,
@@ -84,14 +80,6 @@ export function useSettingsDisplayActions({
   setUsageSpikeAlertThresholdPct,
   scheduleTrayIconUpdate,
 }: UseSettingsDisplayActionsArgs) {
-  const handleUILayoutChange = useCallback((layout: UILayout) => {
-    setUILayout(layout)
-    scheduleTrayIconUpdate("settings", 0)
-    void saveUILayout(layout).catch((error) => {
-      console.error("Failed to save UI layout:", error)
-    })
-  }, [scheduleTrayIconUpdate, setUILayout])
-
   const handleModernDensityChange = useCallback((density: ModernDensity) => {
     setModernDensity(density)
     void saveModernDensity(density).catch((error) => {
@@ -235,7 +223,6 @@ export function useSettingsDisplayActions({
 
   return {
     handleThemeModeChange,
-    handleUILayoutChange,
     handleModernDensityChange,
     handleDisplayModeChange,
     handleResetTimerDisplayModeChange,

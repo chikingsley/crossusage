@@ -48,9 +48,8 @@ const claudeState = {
 }
 
 describe("resolveTrayBarsForLayout", () => {
-  it("uses pin bars in modern when pins have probe data", () => {
+  it("uses pin bars when pins have probe data", () => {
     const bars = resolveTrayBarsForLayout({
-      uiLayout: "modern",
       pinnedMetricIds: [metricId("claude", "Session")],
       pluginsMeta: [claudeMeta],
       pluginSettings: settings,
@@ -64,7 +63,6 @@ describe("resolveTrayBarsForLayout", () => {
 
   it("uses pins for a single provider when pluginId is set (Plugin/Pie tray icon)", () => {
     const bars = resolveTrayBarsForLayout({
-      uiLayout: "modern",
       pinnedMetricIds: [metricId("claude", "Weekly"), metricId("claude", "Session")],
       pluginsMeta: [claudeMeta],
       pluginSettings: settings,
@@ -78,9 +76,8 @@ describe("resolveTrayBarsForLayout", () => {
     expect(bars[0]?.items.map((i) => i.label)).toEqual(["Weekly", "Session"])
   })
 
-  it("falls back to classic tray bars when modern pins are empty", () => {
+  it("falls back to default tray bars when pins are empty", () => {
     const bars = resolveTrayBarsForLayout({
-      uiLayout: "modern",
       pinnedMetricIds: [],
       pluginsMeta: [claudeMeta],
       pluginSettings: settings,

@@ -1,5 +1,4 @@
 import { useCallback, useEffect } from "react"
-import { getVersion } from "@tauri-apps/api/app"
 import { invoke, isTauri } from "@tauri-apps/api/core"
 import {
   disable as disableAutostart,
@@ -31,7 +30,6 @@ import {
   DEFAULT_START_HIDDEN,
   DEFAULT_START_ON_LOGIN,
   DEFAULT_THEME_MODE,
-  DEFAULT_UI_LAYOUT,
   DEFAULT_MODERN_DENSITY,
   DEFAULT_TIME_FORMAT_MODE,
   getEnabledPluginIds,
@@ -60,7 +58,6 @@ import {
   loadStartHidden,
   loadStartOnLogin,
   loadThemeMode,
-  loadUILayout,
   loadModernDensity,
   loadTimeFormatMode,
   loadAppLocale,
@@ -70,7 +67,6 @@ import {
   listNewlyBundledPluginIds,
   loadNotifiedNewProviders,
   saveNotifiedNewProviders,
-  resolveOnboardingComplete,
   savePluginSettings,
   saveShowTrayIcon,
   type AutoUpdateIntervalMinutes,
@@ -80,7 +76,6 @@ import {
   type PluginSettings,
   type ResetTimerDisplayMode,
   type ThemeMode,
-  type UILayout,
   type ModernDensity,
   type TimeFormatMode,
   type AppLocale,
@@ -97,7 +92,6 @@ type UseSettingsBootstrapArgs = {
   setPluginsMeta: (value: PluginMeta[]) => void
   setAutoUpdateInterval: (value: AutoUpdateIntervalMinutes) => void
   setThemeMode: (value: ThemeMode) => void
-  setUILayout: (value: UILayout) => void
   setModernDensity: (value: ModernDensity) => void
   setDisplayMode: (value: DisplayMode) => void
   setResetTimerDisplayMode: (value: ResetTimerDisplayMode) => void
@@ -122,7 +116,6 @@ type UseSettingsBootstrapArgs = {
   setUsagePaceAlertEnabled: (value: boolean) => void
   setUsageSpikeAlertEnabled: (value: boolean) => void
   setUsageSpikeAlertThresholdPct: (value: import("@/lib/settings").UsageSpikeAlertThresholdPct) => void
-  setOnboardingComplete: (value: boolean) => void
   setLoadingForPlugins: (ids: string[]) => void
   setErrorForPlugins: (ids: string[], error: string) => void
   startBatch: (pluginIds?: string[]) => Promise<string[] | undefined>
@@ -133,7 +126,6 @@ export function useSettingsBootstrap({
   setPluginsMeta,
   setAutoUpdateInterval,
   setThemeMode,
-  setUILayout,
   setModernDensity,
   setDisplayMode,
   setResetTimerDisplayMode,
@@ -158,7 +150,6 @@ export function useSettingsBootstrap({
   setUsagePaceAlertEnabled,
   setUsageSpikeAlertEnabled,
   setUsageSpikeAlertThresholdPct,
-  setOnboardingComplete,
   setLoadingForPlugins,
   setErrorForPlugins,
   startBatch,
@@ -188,19 +179,6 @@ export function useSettingsBootstrap({
         const storedSettings = await loadPluginSettings()
         const migratedSettings = migrateWindsurfToDevin(storedSettings)
 
-        let onboardingDone = false
-        try {
-          let appVersion = "0.0.0"
-          try {
-            appVersion = await getVersion()
-          } catch (versionError) {
-            console.error("Failed to get app version for onboarding:", versionError)
-          }
-          onboardingDone = await resolveOnboardingComplete(migratedSettings, appVersion)
-        } catch (error) {
-          console.error("Failed to resolve onboarding state:", error)
-        }
-
         const normalized = normalizePluginSettings(migratedSettings, availablePlugins)
         let settings = normalized
         try {
@@ -217,14 +195,14 @@ export function useSettingsBootstrap({
           await savePluginSettings(settings)
         }
 
-        // #838: after update, newly bundled providers appear disabled — notify once.
-        if (onboardingDone) {
+        // #838: after update, newly bundled providers appear disabled; notify once.
+        if (migratedSettings.order.length > 0) {
           try {
             const newlyBundled = listNewlyBundledPluginIds(
               migratedSettings.order,
               availablePlugins,
             )
-            if (newlyBundled.length > 0) {
+            if (Array.isArray(newlyBundled) && newlyBundled.length > 0) {
               const already = await loadNotifiedNewProviders()
               const toNotify = newlyBundled.filter((id) => !already.includes(id))
               if (toNotify.length > 0) {
@@ -255,13 +233,6 @@ export function useSettingsBootstrap({
           storedThemeMode = await loadThemeMode()
         } catch (error) {
           console.error("Failed to load theme mode:", error)
-        }
-
-        let storedUILayout = DEFAULT_UI_LAYOUT
-        try {
-          storedUILayout = await loadUILayout()
-        } catch (error) {
-          console.error("Failed to load UI layout:", error)
         }
 
         let storedModernDensity = DEFAULT_MODERN_DENSITY
@@ -460,7 +431,6 @@ export function useSettingsBootstrap({
           setPluginSettings(settings)
           setAutoUpdateInterval(storedInterval)
           setThemeMode(storedThemeMode)
-          setUILayout(storedUILayout)
           setModernDensity(storedModernDensity)
           setDisplayMode(storedDisplayMode)
           setResetTimerDisplayMode(storedResetTimerDisplayMode)
@@ -485,7 +455,6 @@ export function useSettingsBootstrap({
           setUsagePaceAlertEnabled(storedUsagePaceAlertEnabled)
           setUsageSpikeAlertEnabled(storedUsageSpikeAlertEnabled)
           setUsageSpikeAlertThresholdPct(storedUsageSpikeAlertThresholdPct)
-          setOnboardingComplete(onboardingDone)
 
           const enabledIds = getEnabledPluginIds(settings)
           setLoadingForPlugins(enabledIds)
@@ -500,9 +469,6 @@ export function useSettingsBootstrap({
         }
       } catch (e) {
         console.error("Failed to load plugin settings:", e)
-        if (isMounted) {
-          setOnboardingComplete(true)
-        }
       }
     }
 
@@ -528,12 +494,10 @@ export function useSettingsBootstrap({
     setShowTrayInsight,
     setShowTotalSpend,
     setTotalSpendMetric,
-    setOnboardingComplete,
     setStartHidden,
     setStartOnLogin,
     setShowAccountIdentity,
     setThemeMode,
-    setUILayout,
     setModernDensity,
     setTimeFormatMode,
     setAppLocale,

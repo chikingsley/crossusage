@@ -20,7 +20,6 @@ import { useAppPreferencesStore } from "@/stores/app-preferences-store"
 import type { PluginState } from "@/hooks/app/types"
 import { useSystemDarkMode } from "@/hooks/use-system-dark-mode"
 import { useModernLayoutStore } from "@/stores/modern-layout-store"
-import type { UILayout } from "@/lib/settings"
 
 type TrayUpdateReason = "probe" | "settings" | "init"
 
@@ -32,7 +31,6 @@ type UseTrayIconArgs = {
   menubarIconStyle: MenubarIconStyle
   preferMenubarWeeklyLimit: boolean
   activeView: string
-  uiLayout: UILayout
 }
 
 export type TraySettingsPreview = {
@@ -99,7 +97,6 @@ export function useTrayIcon({
   menubarIconStyle,
   preferMenubarWeeklyLimit,
   activeView,
-  uiLayout,
 }: UseTrayIconArgs) {
   const trayRef = useRef<TrayIcon | null>(null)
   const trayGaugeIconPathRef = useRef<string | null>(null)
@@ -118,7 +115,6 @@ export function useTrayIcon({
   const menubarIconStyleRef = useRef(menubarIconStyle)
   const preferMenubarWeeklyLimitRef = useRef(preferMenubarWeeklyLimit)
   const activeViewRef = useRef(activeView)
-  const uiLayoutRef = useRef(uiLayout)
   const pinnedMetricIdsRef = useRef<string[]>([])
   const trayFocusProviderIdRef = useRef<string | null>(null)
   const lastTrayProviderIdRef = useRef<string | null>(null)
@@ -167,10 +163,6 @@ export function useTrayIcon({
   useEffect(() => {
     activeViewRef.current = activeView
   }, [activeView])
-
-  useEffect(() => {
-    uiLayoutRef.current = uiLayout
-  }, [uiLayout])
 
   useEffect(() => {
     const layout = useModernLayoutStore.getState()
@@ -310,7 +302,6 @@ export function useTrayIcon({
 
       const focusFromLayout = trayFocusProviderIdRef.current
       const trayProviderId = pickTrayProviderId({
-        uiLayout: uiLayoutRef.current,
         enabledPluginIds,
         activeProviderId,
         trayFocusProviderId: focusFromLayout,
@@ -320,7 +311,6 @@ export function useTrayIcon({
       if (trayProviderId) lastTrayProviderIdRef.current = trayProviderId
 
       const barsForPreview = resolveTrayBarsForLayout({
-        uiLayout: uiLayoutRef.current,
         pinnedMetricIds: pinnedMetricIdsRef.current,
         pluginsMeta: pluginsMetaRef.current,
         pluginSettings: currentSettings,
@@ -332,7 +322,6 @@ export function useTrayIcon({
 
       const providerBars = trayProviderId
         ? resolveTrayBarsForLayout({
-            uiLayout: uiLayoutRef.current,
             pinnedMetricIds: pinnedMetricIdsRef.current,
             pluginsMeta: pluginsMetaRef.current,
             pluginSettings: currentSettings,
@@ -377,7 +366,6 @@ export function useTrayIcon({
       )
 
       const tooltipBars = resolveTrayBarsForLayout({
-        uiLayout: uiLayoutRef.current,
         pinnedMetricIds: pinnedMetricIdsRef.current,
         pluginsMeta: pluginsMetaRef.current,
         pluginSettings: currentSettings,
@@ -615,7 +603,7 @@ export function useTrayIcon({
   useEffect(() => {
     if (!trayReady) return
     scheduleTrayIconUpdate("settings", 0)
-  }, [activeView, displayMode, menubarIconStyle, uiLayout, scheduleTrayIconUpdate, showTrayInsight, trayReady])
+  }, [activeView, displayMode, menubarIconStyle, scheduleTrayIconUpdate, showTrayInsight, trayReady])
 
   useEffect(() => {
     if (!trayReady) return
