@@ -202,8 +202,7 @@ fn collect_files_with_extension(dir: &Path, ext: &str, out: &mut Vec<DiscoveredF
             collect_files_with_extension(&path, ext, out);
         } else if ft.is_file()
             && path.extension().and_then(|e| e.to_str()) == Some(ext)
-        {
-            if let Ok(meta) = entry.metadata() {
+            && let Ok(meta) = entry.metadata() {
                 let mtime = meta.modified().unwrap_or(UNIX_EPOCH);
                 out.push(DiscoveredFile {
                     path,
@@ -211,7 +210,6 @@ fn collect_files_with_extension(dir: &Path, ext: &str, out: &mut Vec<DiscoveredF
                     mtime,
                 });
             }
-        }
     }
 }
 
@@ -275,8 +273,8 @@ fn parse_timestamp_value(v: Option<&Value>) -> Option<DateTime<Utc>> {
         return epoch_number_to_utc(f);
     }
     // OpenTelemetry hrTime `[seconds, nanos]` tuple
-    if let Some(arr) = v.as_array() {
-        if arr.len() >= 2 {
+    if let Some(arr) = v.as_array()
+        && arr.len() >= 2 {
             let secs = arr[0].as_i64().or_else(|| arr[0].as_f64().map(|f| f as i64))?;
             let nanos = arr[1]
                 .as_u64()
@@ -285,7 +283,6 @@ fn parse_timestamp_value(v: Option<&Value>) -> Option<DateTime<Utc>> {
                 .min(999_999_999) as u32;
             return DateTime::<Utc>::from_timestamp(secs, nanos);
         }
-    }
     None
 }
 
@@ -297,16 +294,14 @@ fn json_u64(v: Option<&Value>) -> u64 {
     if let Some(n) = v.as_i64() {
         return n.max(0) as u64;
     }
-    if let Some(f) = v.as_f64() {
-        if f.is_finite() && f > 0.0 {
+    if let Some(f) = v.as_f64()
+        && f.is_finite() && f > 0.0 {
             return f.min(u64::MAX as f64) as u64;
         }
-    }
-    if let Some(s) = v.as_str() {
-        if let Ok(n) = s.trim().parse::<u64>() {
+    if let Some(s) = v.as_str()
+        && let Ok(n) = s.trim().parse::<u64>() {
             return n;
         }
-    }
     0
 }
 
@@ -386,11 +381,10 @@ fn aggregate_entries(
         if entry.timestamp < since {
             continue;
         }
-        if let Some(ref id) = entry.dedup_id {
-            if !seen_ids.insert(id.clone()) {
+        if let Some(ref id) = entry.dedup_id
+            && !seen_ids.insert(id.clone()) {
                 continue;
             }
-        }
         let day_key = local_day_key_from_offset(&entry.timestamp);
         let model_key = pricing
             .canonical_name(&entry.model)
@@ -611,14 +605,13 @@ fn read_opencode_db(db_path: &Path, since: DateTime<Utc>, seen_ids: &mut HashSet
 
     let mut entries = Vec::new();
     let mut handle_row = |id: String, raw_data: String| {
-        if let Ok(val) = serde_json::from_str::<Value>(&raw_data) {
-            if let Some(entry) = parse_opencode_message_json(&val, Some(&id), None) {
+        if let Ok(val) = serde_json::from_str::<Value>(&raw_data)
+            && let Some(entry) = parse_opencode_message_json(&val, Some(&id), None) {
                 if let Some(ref eid) = entry.dedup_id {
                     seen_ids.insert(eid.clone());
                 }
                 entries.push(entry);
             }
-        }
     };
 
     if use_pushdown {
@@ -1040,15 +1033,14 @@ fn copilot_sources() -> CopilotSources {
                     continue;
                 }
                 let events = entry.path().join("events.jsonl");
-                if events.is_file() {
-                    if let Ok(meta) = fs::metadata(&events) {
+                if events.is_file()
+                    && let Ok(meta) = fs::metadata(&events) {
                         session_files.push(DiscoveredFile {
                             path: events,
                             size: meta.len(),
                             mtime: meta.modified().unwrap_or(UNIX_EPOCH),
                         });
                     }
-                }
             }
         }
 
@@ -1068,15 +1060,14 @@ fn copilot_sources() -> CopilotSources {
         let trimmed = raw.trim();
         if !trimmed.is_empty() {
             let p = expand_tilde(trimmed);
-            if p.is_file() && seen_otel.insert(p.clone()) {
-                if let Ok(meta) = fs::metadata(&p) {
+            if p.is_file() && seen_otel.insert(p.clone())
+                && let Ok(meta) = fs::metadata(&p) {
                     otel_files.push(DiscoveredFile {
                         path: p,
                         size: meta.len(),
                         mtime: meta.modified().unwrap_or(UNIX_EPOCH),
                     });
                 }
-            }
         }
     }
 
@@ -1256,16 +1247,14 @@ fn parse_copilot_otel_file(
         }
 
         // Skip spans already recorded by `session.usage_record`
-        if let Some(rid) = json_non_empty_str(attrs.get("gen_ai.response.id")) {
-            if covered_response_ids.contains(&rid) {
+        if let Some(rid) = json_non_empty_str(attrs.get("gen_ai.response.id"))
+            && covered_response_ids.contains(&rid) {
                 continue;
             }
-        }
-        if let Some(srid) = json_non_empty_str(attrs.get("github.copilot.service_request_id")) {
-            if covered_service_request_ids.contains(&srid) {
+        if let Some(srid) = json_non_empty_str(attrs.get("github.copilot.service_request_id"))
+            && covered_service_request_ids.contains(&srid) {
                 continue;
             }
-        }
 
         let Some(ts) = parse_timestamp_value(val.get("endTime"))
             .or_else(|| parse_timestamp_value(val.get("startTime")))
@@ -1279,13 +1268,11 @@ fn parse_copilot_otel_file(
         };
 
         // Skip spans already covered by an earlier/equal `session.shutdown` snapshot for the same session.
-        if let Some(conv_id) = json_non_empty_str(attrs.get("gen_ai.conversation.id")) {
-            if let Some(cutoff) = shutdown_cutoffs.get(&conv_id) {
-                if ts <= *cutoff {
+        if let Some(conv_id) = json_non_empty_str(attrs.get("gen_ai.conversation.id"))
+            && let Some(cutoff) = shutdown_cutoffs.get(&conv_id)
+                && ts <= *cutoff {
                     continue;
                 }
-            }
-        }
 
         let model = json_non_empty_str(attrs.get("gen_ai.response.model"))
             .or_else(|| json_non_empty_str(attrs.get("gen_ai.request.model")))
@@ -1450,7 +1437,7 @@ mod tests {
         });
         fs::write(msg_dir.join("msg-2.json"), legacy_msg.to_string()).unwrap();
 
-        let rows = scan_opencode(&[dir.clone()], since_local_midnight(7), default_pricing());
+        let rows = scan_opencode(std::slice::from_ref(&dir), since_local_midnight(7), default_pricing());
         assert_eq!(rows.len(), 1);
         // msg-1 (1000+250+300+100 = 1650) + msg-2 (500+100 = 600) = 2250 (no duplicate!)
         assert_eq!(rows[0].total_tokens, 2250);
@@ -1515,7 +1502,7 @@ mod tests {
         });
         fs::write(threads.join("t2.json"), fallback_thread.to_string()).unwrap();
 
-        let rows = scan_amp(&[dir.clone()], since_local_midnight(7), default_pricing());
+        let rows = scan_amp(std::slice::from_ref(&dir), since_local_midnight(7), default_pricing());
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].input_tokens, 500);
         assert_eq!(rows[0].output_tokens, 150);
@@ -1594,7 +1581,7 @@ mod tests {
         )
         .unwrap();
 
-        let rows = scan_kimi(&[dir.clone()], since_local_midnight(7), default_pricing());
+        let rows = scan_kimi(std::slice::from_ref(&dir), since_local_midnight(7), default_pricing());
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].input_tokens, 300);
         assert_eq!(rows[0].output_tokens, 120);
@@ -1608,7 +1595,14 @@ mod tests {
     #[test]
     fn copilot_scans_usage_records_shutdown_fallback_and_dedups_otel() {
         let dir = temp_dir("copilot");
-        let now = Utc::now();
+        let now = chrono::Local::now()
+            .date_naive()
+            .and_hms_opt(12, 0, 0)
+            .expect("valid local noon")
+            .and_local_timezone(chrono::Local)
+            .earliest()
+            .expect("local timezone")
+            .with_timezone(&Utc);
         let now_iso = now.to_rfc3339();
         let now_sec = now.timestamp();
 

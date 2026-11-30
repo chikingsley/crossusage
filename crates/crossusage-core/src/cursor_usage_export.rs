@@ -87,24 +87,20 @@ impl CursorExportAccount {
 
     pub fn from_provider_account(account: &ProviderAccountContext) -> Option<Self> {
         // Re-read the store when available so a token refreshed earlier in the same probe is picked up.
-        if let Some(ref path) = account.store_path {
-            if let Ok(store) = provider_accounts::load_store_path(path) {
-                if let Some(stored) = store.accounts.get(&account.instance_id) {
-                    if let Some(resolved) = Self::from_stored_account(stored, Some(path.clone())) {
+        if let Some(ref path) = account.store_path
+            && let Ok(store) = provider_accounts::load_store_path(path)
+                && let Some(stored) = store.accounts.get(&account.instance_id)
+                    && let Some(resolved) = Self::from_stored_account(stored, Some(path.clone())) {
                         return Some(resolved);
                     }
-                }
-            }
-        }
-        if let Some(credential) = account.credential.as_ref() {
-            if let Some(resolved) = Self::from_credential(
+        if let Some(credential) = account.credential.as_ref()
+            && let Some(resolved) = Self::from_credential(
                 account.instance_id.clone(),
                 credential,
                 account.store_path.clone(),
             ) {
                 return Some(resolved);
             }
-        }
         (account.instance_id != account.base_provider_id).then(|| Self {
             instance_id: account.instance_id.clone(),
             access_token: None,
@@ -173,8 +169,8 @@ fn csv_date_to_yyyymmdd(raw: &str) -> Result<String> {
             nd.day()
         ));
     }
-    if raw.len() >= 10 && raw.as_bytes()[4] == b'-' && raw.as_bytes()[7] == b'-' {
-        if let Ok(nd) = NaiveDate::parse_from_str(&raw[..10], "%Y-%m-%d") {
+    if raw.len() >= 10 && raw.as_bytes()[4] == b'-' && raw.as_bytes()[7] == b'-'
+        && let Ok(nd) = NaiveDate::parse_from_str(&raw[..10], "%Y-%m-%d") {
             return Ok(format!(
                 "{:04}{:02}{:02}",
                 nd.year(),
@@ -182,7 +178,6 @@ fn csv_date_to_yyyymmdd(raw: &str) -> Result<String> {
                 nd.day()
             ));
         }
-    }
     bail!("Unrecognized CSV date: {raw:?}")
 }
 
@@ -535,13 +530,11 @@ pub fn fetch_cursor_month_to_date_totals_for_account(
         .map(|a| a.instance_id.as_str())
         .unwrap_or(plugin_id);
     let cache_key = format!("{scope}:{since}-{until}");
-    if let Ok(guard) = MTD_CACHE.lock() {
-        if let Some((key, at, totals)) = guard.as_ref() {
-            if key == &cache_key && at.elapsed() < MTD_CACHE_TTL {
+    if let Ok(guard) = MTD_CACHE.lock()
+        && let Some((key, at, totals)) = guard.as_ref()
+            && key == &cache_key && at.elapsed() < MTD_CACHE_TTL {
                 return Some(totals.clone());
             }
-        }
-    }
     let totals = fetch_cursor_month_to_date_totals_uncached(plugin_id, account)?;
     if let Ok(mut guard) = MTD_CACHE.lock() {
         *guard = Some((cache_key, Instant::now(), totals.clone()));
@@ -678,7 +671,7 @@ fn decode_jwt_payload(token: &str) -> Option<JwtPayload> {
     }
     let mut b64 = parts[1].replace('-', "+").replace('_', "/");
     let pad = (4 - b64.len() % 4) % 4;
-    b64.extend(std::iter::repeat('=').take(pad));
+    b64.extend(std::iter::repeat_n('=', pad));
     let bytes = base64::engine::general_purpose::STANDARD.decode(&b64).ok()?;
     serde_json::from_slice(&bytes).ok()
 }
@@ -832,9 +825,9 @@ fn resolve_cursor_access_token(
 ) -> Result<String> {
     if let Some(acc) = account {
         let mut access = acc.access_token.clone();
-        if needs_refresh(access.as_deref()) {
-            if let Some(ref rt) = acc.refresh_token {
-                if let Some(new_a) = refresh_access_token(rt, None)? {
+        if needs_refresh(access.as_deref())
+            && let Some(ref rt) = acc.refresh_token
+                && let Some(new_a) = refresh_access_token(rt, None)? {
                     if let Some(ref store_path) = acc.store_path {
                         let _ = provider_accounts::update_credential_at_path(
                             store_path,
@@ -847,8 +840,6 @@ fn resolve_cursor_access_token(
                     }
                     access = Some(new_a);
                 }
-            }
-        }
         return access.context(
             "No usable Cursor access token for this account. Re-authenticate the account in Settings.",
         );
@@ -883,8 +874,8 @@ fn resolve_cursor_access_token(
     };
     let AuthTokens { mut access, refresh, source } = auth;
 
-    if needs_refresh(access.as_deref()) {
-        if let Some(ref rt) = refresh {
+    if needs_refresh(access.as_deref())
+        && let Some(ref rt) = refresh {
             // Only write a refreshed token back into the DB it came from; never into
             // Cursor's encrypted store, and never over the CLI's own file.
             let persist_to = (source == AuthSource::StateDb).then_some(db_path).flatten();
@@ -892,7 +883,6 @@ fn resolve_cursor_access_token(
                 access = Some(new_a);
             }
         }
-    }
 
     access.context("No usable Cursor access token. Open Cursor and sign in again.")
 }
@@ -1057,13 +1047,11 @@ fn fetch_csv_cached(
         .map(|a| a.instance_id.as_str())
         .unwrap_or(plugin_id);
     let cache_key = format!("{scope}:{since}-{until}");
-    if let Ok(guard) = CSV_RANGE_CACHE.lock() {
-        if let Some((key, at, text)) = guard.as_ref() {
-            if key == &cache_key && at.elapsed() < MTD_CACHE_TTL {
+    if let Ok(guard) = CSV_RANGE_CACHE.lock()
+        && let Some((key, at, text)) = guard.as_ref()
+            && key == &cache_key && at.elapsed() < MTD_CACHE_TTL {
                 return Ok(text.clone());
             }
-        }
-    }
     let (start_ms, end_ms) = to_epoch_range_ms(since, until)?;
     let text = download_cursor_usage_csv_for_plugin_with_account(
         plugin_id, account, start_ms, end_ms,
@@ -1289,11 +1277,10 @@ fn fetch_usage_events_day(
         }
         let bytes = resp.bytes()?;
         let parsed = parse_usage_events_page(&bytes)?;
-        if let Some(exp) = expected_total {
-            if parsed.total_count != exp {
+        if let Some(exp) = expected_total
+            && parsed.total_count != exp {
                 bail!("incomplete pages: totalCount changed mid-day");
             }
-        }
         expected_total = Some(parsed.total_count);
         let page_count = parsed.events.len() + parsed.rejected_count;
         received_count += page_count;

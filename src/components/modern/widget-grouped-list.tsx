@@ -173,7 +173,7 @@ function ProviderCard({
           />
         )}
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
-          <h3 className={cn("font-semibold truncate motion-title", compact ? "text-sm" : "text-base")}>
+          <h3 className={cn("font-semibold truncate", compact ? "text-sm" : "text-base")}>
             {group.name}
           </h3>
           {group.instanceLabel ? (

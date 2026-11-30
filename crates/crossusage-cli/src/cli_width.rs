@@ -112,7 +112,7 @@ pub fn list_layout_for_width(w: u16) -> CliTableLayout {
 /// Max width for probe `--human` value column when using single-line truncation.
 pub fn probe_value_column_wrap_chars(term_w: u16) -> usize {
     let w = term_w as usize;
-    w.saturating_sub(22).max(8).min(100)
+    w.saturating_sub(22).clamp(8, 100)
 }
 
 /// Word-wrap plain text for stacked `list` / `usage-stats` output.

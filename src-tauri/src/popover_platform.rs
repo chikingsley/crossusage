@@ -30,10 +30,7 @@ pub fn move_main_near_tray(app: &AppHandle) {
     }
 
     #[cfg(target_os = "linux")]
-    {
-        place_linux_pointer_popover(&window);
-        return;
-    }
+    place_linux_pointer_popover(&window);
 
     #[cfg(target_os = "windows")]
     {

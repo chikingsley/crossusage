@@ -109,7 +109,7 @@ impl NormalizedMetricsMapper {
             } = line
             {
                 if *limit > 0.0 {
-                    let r = (*used / *limit).min(1.0).max(0.0);
+                    let r = (*used / *limit).clamp(0.0, 1.0);
                     if primary_ratio.is_none() {
                         primary_ratio = Some(r);
                     }
@@ -117,7 +117,7 @@ impl NormalizedMetricsMapper {
                 match format {
                     ProgressFormat::Percent => {
                         if *limit > 0.0 {
-                            let pct = (*used / *limit * 100.0).min(100.0).max(0.0);
+                            let pct = (*used / *limit * 100.0).clamp(0.0, 100.0);
                             if pct > max_percent {
                                 max_percent = pct;
                             }
@@ -138,9 +138,7 @@ impl NormalizedMetricsMapper {
                         } else {
                             *used
                         };
-                        if lab.contains("credit") {
-                            m.cost = Some(dollars_snapshot);
-                        } else if m.cost.is_none() {
+                        if lab.contains("credit") || m.cost.is_none() {
                             m.cost = Some(dollars_snapshot);
                         }
                     }
@@ -196,11 +194,10 @@ impl NormalizedMetricsMapper {
                 if lk.contains("cost") || vk.contains('$') || blob.contains("usd") {
                     m.cost = m.cost.or_else(|| parse_money(value));
                 }
-                if lk.contains("reset") || vk.contains("reset") || blob.contains("resets") {
-                    if m.reset_time.is_none() {
+                if (lk.contains("reset") || vk.contains("reset") || blob.contains("resets"))
+                    && m.reset_time.is_none() {
                         m.reset_time = Some(value.to_string());
                     }
-                }
                 if blob.contains("cache") && (blob.contains("hit") || lk.contains("cache")) {
                     m.cache_hits = m.cache_hits.or_else(|| parse_u64_loose(value));
                 }
@@ -215,11 +212,10 @@ impl NormalizedMetricsMapper {
         }
 
         m.primary_percent = max_percent;
-        if m.primary_percent <= 0.0 {
-            if let Some(r) = primary_ratio {
+        if m.primary_percent <= 0.0
+            && let Some(r) = primary_ratio {
                 m.primary_percent = r * 100.0;
             }
-        }
 
         if percent_lines.len() >= 2 {
             m.list_quota_summary = Some(format_list_quota_summary(

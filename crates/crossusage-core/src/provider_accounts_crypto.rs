@@ -90,13 +90,11 @@ fn master_key_bytes_with_cache_info(
         }
     }
 
-    if let Ok(guard) = CACHED_MASTER_KEY.lock() {
-        if let Some((cached_dir, cached_key)) = guard.as_ref() {
-            if cached_dir == app_data_dir {
+    if let Ok(guard) = CACHED_MASTER_KEY.lock()
+        && let Some((cached_dir, cached_key)) = guard.as_ref()
+            && cached_dir == app_data_dir {
                 return Ok((*cached_key, true));
             }
-        }
-    }
 
     let key_b64 = read_or_create_master_key(app_data_dir, allow_create).map_err(io::Error::other)?;
     let decoded = decode_master_key_b64(&key_b64)?;
@@ -246,16 +244,15 @@ fn create_keychain_master_key() -> Result<String, String> {
 fn encrypt_aes_256_gcm_envelope(plaintext: &str, key: &[u8; 32]) -> io::Result<String> {
     type Aes256Gcm16 = AesGcm<Aes256, U16>;
     let cipher = Aes256Gcm16::new_from_slice(key)
-        .map_err(|err| io::Error::new(io::ErrorKind::Other, err.to_string()))?;
+        .map_err(|err| io::Error::other(err.to_string()))?;
     let mut iv = [0_u8; 16];
     OsRng.fill_bytes(&mut iv);
     let nonce = Nonce::<U16>::from_slice(&iv);
     let ciphertext_and_tag = cipher
         .encrypt(nonce, plaintext.as_bytes())
-        .map_err(|_| io::Error::new(io::ErrorKind::Other, "encrypt finalize failed"))?;
+        .map_err(|_| io::Error::other("encrypt finalize failed"))?;
     if ciphertext_and_tag.len() < 16 {
-        return Err(io::Error::new(
-            io::ErrorKind::Other,
+        return Err(io::Error::other(
             "encrypted payload missing auth tag",
         ));
     }
@@ -304,7 +301,7 @@ fn decrypt_aes_256_gcm_envelope(envelope: &str, key: &[u8; 32]) -> io::Result<St
 
     type Aes256Gcm16 = AesGcm<Aes256, U16>;
     let cipher = Aes256Gcm16::new_from_slice(key)
-        .map_err(|err| io::Error::new(io::ErrorKind::Other, err.to_string()))?;
+        .map_err(|err| io::Error::other(err.to_string()))?;
     let nonce = Nonce::<U16>::from_slice(&iv);
     let mut ciphertext_and_tag = ciphertext;
     ciphertext_and_tag.extend_from_slice(&tag);

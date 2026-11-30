@@ -179,7 +179,7 @@ fn apply_cli_log_policy(verbose: bool) {
 }
 
 /// Alphabetical by provider `id` (stable, matches probe order when listing all).
-fn sort_list_rows_by_id(rows: &mut Vec<ListUsageRow>) {
+fn sort_list_rows_by_id(rows: &mut [ListUsageRow]) {
     rows.sort_by(|a, b| a.id.cmp(&b.id));
 }
 
@@ -443,12 +443,13 @@ fn run_global_daemon(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_dashboard_cmd(
     cli: &Cli,
     cfg: &CliConfig,
-    config_path: &PathBuf,
+    config_path: &std::path::Path,
     plugin_ids: &[String],
-    app_data: &PathBuf,
+    app_data: &std::path::Path,
     version: &str,
     plugins: &Arc<Vec<LoadedPlugin>>,
     resource_resolution: &ResourceDirResolution,
@@ -490,8 +491,8 @@ fn run_dashboard_cmd(
             !cli.no_picker && !cli.no_probe && plugin_ids.is_empty();
         tui::run(
             cfg.clone(),
-            config_path.clone(),
-            app_data.clone(),
+            config_path.to_path_buf(),
+            app_data.to_path_buf(),
             version.to_string(),
             Arc::clone(plugins),
             selected_indices,
@@ -503,11 +504,12 @@ fn run_dashboard_cmd(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_list_cmd(
     cli: &Cli,
     _cfg: &CliConfig,
     plugin_ids: &[String],
-    app_data: &PathBuf,
+    app_data: &std::path::Path,
     version: &str,
     plugins: &Arc<Vec<LoadedPlugin>>,
     plain: bool,
@@ -632,7 +634,7 @@ fn print_list_table_responsive(rows: &[ListUsageRow]) {
 fn print_list_stacked(rows: &[ListUsageRow], term_width: usize) {
     let text_w = term_width.saturating_sub(4).max(20);
     let rule_len = (term_width.saturating_sub(2)).clamp(12, 72);
-    let rule: String = std::iter::repeat('-').take(rule_len).collect();
+    let rule: String = std::iter::repeat_n('-', rule_len).collect();
     for (i, r) in rows.iter().enumerate() {
         if i > 0 {
             println!("{rule}");
@@ -654,10 +656,11 @@ fn print_list_stacked(rows: &[ListUsageRow], term_width: usize) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_probe_cmd(
     plugin_ids: &[String],
     human: bool,
-    app_data: &PathBuf,
+    app_data: &std::path::Path,
     version: &str,
     plugins: &Arc<Vec<LoadedPlugin>>,
     plain: bool,
@@ -722,7 +725,7 @@ fn run_probe_cmd(
 
 fn run_limits_cmd(
     plugin_ids: &[String],
-    app_data: &PathBuf,
+    app_data: &std::path::Path,
     version: &str,
     plugins: &Arc<Vec<LoadedPlugin>>,
     plain: bool,
@@ -779,11 +782,12 @@ fn run_limits_cmd(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_export_cmd(
     export_fmt: ExportFormat,
     from_file: Option<std::path::PathBuf>,
     plugin_ids: Vec<String>,
-    app_data: &PathBuf,
+    app_data: &std::path::Path,
     version: &str,
     plugins: &Arc<Vec<LoadedPlugin>>,
     verbose: bool,
@@ -1002,7 +1006,7 @@ fn print_probe_human_table(rows: &[LineRowProbe]) {
                 .with(Style::rounded())
                 .with(
                     Modify::new(Columns::single(1))
-                        .with(Width::truncate(wrap.max(40).min(120)).suffix("…")),
+                        .with(Width::truncate(wrap.clamp(40, 120)).suffix("…")),
                 );
             println!("{table}");
         }

@@ -162,14 +162,13 @@ pub fn limits_from_plugin_outputs(outputs: &[PluginOutput]) -> LimitsDocument {
     let mut errors = Vec::new();
     for out in outputs {
         for line in &out.lines {
-            if let MetricLine::Badge { label, text, .. } = line {
-                if label == "Error" {
+            if let MetricLine::Badge { label, text, .. } = line
+                && label == "Error" {
                     errors.push(LimitsError {
                         provider_id: out.provider_id.clone(),
                         message: text.clone(),
                     });
                 }
-            }
         }
         providers.insert(
             out.provider_id.clone(),

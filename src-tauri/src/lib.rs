@@ -597,12 +597,11 @@ fn save_provider_account(
         session_key: account.session_key,
         expires_at: account.expires_at,
     };
-    if credential.is_empty() {
-        if let Ok(Some(existing)) =
+    if credential.is_empty()
+        && let Ok(Some(existing)) =
             provider_accounts::get_account(&app_data_dir, account.instance_id.trim())
-        {
-            credential = existing.credential;
-        }
+    {
+        credential = existing.credential;
     }
     let provider_account = provider_accounts::ProviderAccount {
         instance_id: account.instance_id.trim().to_string(),
@@ -929,11 +928,14 @@ async fn start_probe_batch(
                     },
                 };
 
+                let ctx = ProbeRunContext {
+                    handle: &handle,
+                    data_dir: &data_dir,
+                    history_dir: &history_dir_spawn,
+                    version: &version,
+                };
                 run_and_emit_probe(
-                    &handle,
-                    &data_dir,
-                    &history_dir_spawn,
-                    &version,
+                    &ctx,
                     &bid,
                     plugin,
                     account_context,
@@ -978,11 +980,15 @@ fn format_probe_display_name(
     }
 }
 
+struct ProbeRunContext<'a> {
+    handle: &'a tauri::AppHandle,
+    data_dir: &'a PathBuf,
+    history_dir: &'a PathBuf,
+    version: &'a str,
+}
+
 fn run_and_emit_probe(
-    handle: &tauri::AppHandle,
-    data_dir: &PathBuf,
-    history_dir: &PathBuf,
-    version: &str,
+    ctx: &ProbeRunContext<'_>,
     batch_id: &str,
     plugin: plugin_engine::manifest::LoadedPlugin,
     account_context: provider_accounts::ProviderAccountContext,
@@ -996,25 +1002,14 @@ fn run_and_emit_probe(
         &account_context.label,
     );
     let result = match remote_batch {
-        Some(Ok(map)) => {
-            if let Some(remote_out) = map.get(&account_context.base_provider_id) {
-                let mut out = remote_out.clone();
-                out.provider_id = plugin_id.clone();
-                out.display_name = probe_display_name.clone();
-                if out.icon_url.trim().is_empty() {
-                    out.icon_url = plugin.icon_data_url.clone();
-                }
-                Ok(out)
-            } else {
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    plugin_engine::runtime::run_probe_with_account(
-                        &plugin,
-                        data_dir,
-                        version,
-                        Some(account_context),
-                    )
-                }))
+        Some(Ok(map)) if map.contains_key(&account_context.base_provider_id) => {
+            let mut out = map[&account_context.base_provider_id].clone();
+            out.provider_id = plugin_id.clone();
+            out.display_name = probe_display_name.clone();
+            if out.icon_url.trim().is_empty() {
+                out.icon_url = plugin.icon_data_url.clone();
             }
+            Ok(out)
         }
         Some(Err(err)) => Ok(plugin_engine::runtime::probe_fault_output(
             &plugin,
@@ -1022,11 +1017,11 @@ fn run_and_emit_probe(
             &probe_display_name,
             format!("Remote probe host unreachable: {}", err),
         )),
-        None => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        _ => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             plugin_engine::runtime::run_probe_with_account(
                 &plugin,
-                data_dir,
-                version,
+                ctx.data_dir,
+                ctx.version,
                 Some(account_context),
             )
         })),
@@ -1046,20 +1041,21 @@ fn run_and_emit_probe(
                     output.lines.len()
                 );
                 local_http_api::cache_successful_output(&output);
-                if persist_usage_history_enabled(handle) {
-                    if let Err(e) =
-                        crossusage_core::usage_history::append_probe_snapshot(history_dir, &output)
-                    {
+                if persist_usage_history_enabled(ctx.handle) {
+                    if let Err(e) = crossusage_core::usage_history::append_probe_snapshot(
+                        ctx.history_dir,
+                        &output,
+                    ) {
                         log::debug!("usage history append: {}", e);
                     }
                     crossusage_core::cli_usage_scanners::post_probe_local_usage_daily(
-                        history_dir,
+                        ctx.history_dir,
                         &plugin_id,
                         &output.display_name,
                     );
                 }
             }
-            let _ = handle.emit(
+            let _ = ctx.handle.emit(
                 "probe:result",
                 ProbeResult {
                     batch_id: batch_id.to_string(),
@@ -1075,7 +1071,7 @@ fn run_and_emit_probe(
                 &probe_display_name,
                 "The probe crashed. Try again or update the app.".to_string(),
             );
-            let _ = handle.emit(
+            let _ = ctx.handle.emit(
                 "probe:result",
                 ProbeResult {
                     batch_id: batch_id.to_string(),
@@ -1085,15 +1081,12 @@ fn run_and_emit_probe(
         }
     }
 
-    note_probe_finished(handle, batch_id);
+    note_probe_finished(ctx.handle, batch_id);
 
     // Run coalesced follow-up for this id (nested call continues the chain).
     if let Some(pending) = take_follow_up(Some(&plugin_id)) {
         run_and_emit_probe(
-            handle,
-            data_dir,
-            history_dir,
-            version,
+            ctx,
             &pending.batch_id,
             pending.plugin,
             pending.account,
@@ -1732,28 +1725,27 @@ pub fn run() {
             {
                 use tauri_plugin_store::StoreExt;
 
-                if let Ok(store) = app.handle().store("settings.json") {
-                    if let Some(shortcut_value) = store.get(GLOBAL_SHORTCUT_STORE_KEY) {
-                        if let Some(shortcut) = shortcut_value.as_str() {
-                            let shortcut = shortcut.trim();
-                            if !shortcut.is_empty() {
-                                let handle = app.handle().clone();
-                                log::info!("Registering initial global shortcut: {}", shortcut);
-                                if let Err(e) = handle.global_shortcut().on_shortcut(
-                                    shortcut,
-                                    |app, _shortcut, event| {
-                                        handle_global_shortcut(app, event);
-                                    },
-                                ) {
-                                    log::warn!("Failed to register initial global shortcut: {}", e);
-                                } else if let Ok(mut managed_shortcut) =
-                                    managed_shortcut_slot().lock()
-                                {
-                                    *managed_shortcut = Some(shortcut.to_string());
-                                } else {
-                                    log::warn!("Failed to store managed shortcut in memory");
-                                }
-                            }
+                if let Ok(store) = app.handle().store("settings.json")
+                    && let Some(shortcut_value) = store.get(GLOBAL_SHORTCUT_STORE_KEY)
+                    && let Some(shortcut) = shortcut_value.as_str()
+                {
+                    let shortcut = shortcut.trim();
+                    if !shortcut.is_empty() {
+                        let handle = app.handle().clone();
+                        log::info!("Registering initial global shortcut: {}", shortcut);
+                        if let Err(e) = handle.global_shortcut().on_shortcut(
+                            shortcut,
+                            |app, _shortcut, event| {
+                                handle_global_shortcut(app, event);
+                            },
+                        ) {
+                            log::warn!("Failed to register initial global shortcut: {}", e);
+                        } else if let Ok(mut managed_shortcut) =
+                            managed_shortcut_slot().lock()
+                        {
+                            *managed_shortcut = Some(shortcut.to_string());
+                        } else {
+                            log::warn!("Failed to store managed shortcut in memory");
                         }
                     }
                 }

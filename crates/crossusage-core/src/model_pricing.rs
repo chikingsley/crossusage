@@ -192,13 +192,11 @@ impl ModelPricing {
     }
 
     pub fn resolve(&self, model: &str) -> Option<ModelRates> {
-        if let Some(canonical) = self.supplement.canonical_name(model) {
-            if canonical != model {
-                if let Some(r) = self.lookup(&canonical) {
+        if let Some(canonical) = self.supplement.canonical_name(model)
+            && canonical != model
+                && let Some(r) = self.lookup(&canonical) {
                     return Some(r);
                 }
-            }
-        }
         self.lookup(model)
     }
 
@@ -266,11 +264,10 @@ impl ModelPricing {
 impl PricingSupplement {
     fn canonical_name(&self, model: &str) -> Option<String> {
         for rule in &self.alias_rules {
-            if let Some(ref forbidden) = rule.forbidden_prefix {
-                if model == forbidden {
+            if let Some(ref forbidden) = rule.forbidden_prefix
+                && model == forbidden {
                     continue;
                 }
-            }
             if rule.pattern.is_match(model) {
                 return Some(rule.canonical.clone());
             }

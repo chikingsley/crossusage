@@ -36,11 +36,10 @@ fn expand_home(path: &str) -> PathBuf {
     if trimmed == "~" {
         return dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
     }
-    if let Some(rest) = trimmed.strip_prefix("~/") {
-        if let Some(home) = dirs::home_dir() {
+    if let Some(rest) = trimmed.strip_prefix("~/")
+        && let Some(home) = dirs::home_dir() {
             return home.join(rest);
         }
-    }
     PathBuf::from(trimmed)
 }
 
@@ -188,7 +187,7 @@ mod tests {
         std::fs::create_dir_all(&lowercase_dir).expect("create lowercase cursor dir");
         std::fs::write(&auth_file, r#"{"accessToken":"tok"}"#).expect("write auth.json");
 
-        let found = resolve_cursor_cli_auth_file_in_roots(&[root.clone()]);
+        let found = resolve_cursor_cli_auth_file_in_roots(std::slice::from_ref(&root));
         let _ = std::fs::remove_dir_all(&root);
 
         assert_eq!(found, Some(auth_file));

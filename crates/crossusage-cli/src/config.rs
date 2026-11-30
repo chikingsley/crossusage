@@ -71,7 +71,7 @@ impl CliConfig {
 
     /// Default path or `--config` override.
     pub fn resolve_path(override_path: Option<PathBuf>) -> PathBuf {
-        override_path.unwrap_or_else(|| Self::config_path())
+        override_path.unwrap_or_else(Self::config_path)
     }
 
     /// Load from default XDG path (see `config_path`).
@@ -84,13 +84,9 @@ impl CliConfig {
         if !path.exists() {
             return Self::default();
         }
-        match std::fs::read_to_string(path)
+        std::fs::read_to_string(path)
             .ok()
-            .and_then(|s| toml::from_str::<CliConfig>(&s).ok())
-        {
-            Some(c) => c,
-            None => Self::default(),
-        }
+            .and_then(|s| toml::from_str::<CliConfig>(&s).ok()).unwrap_or_default()
     }
 
     /// Merge session overrides from CLI (non-None fields win).

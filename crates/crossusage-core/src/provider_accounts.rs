@@ -103,8 +103,8 @@ fn decode_store_text(text: &str, app_data_dir: &Path) -> io::Result<(ProviderAcc
         return Ok((ProviderAccountsStore::default(), false));
     }
 
-    if let Ok(wrapper) = serde_json::from_str::<EncryptedProviderAccountsFile>(trimmed) {
-        if wrapper.format == STORE_FORMAT_V1 {
+    if let Ok(wrapper) = serde_json::from_str::<EncryptedProviderAccountsFile>(trimmed)
+        && wrapper.format == STORE_FORMAT_V1 {
             let plaintext = provider_accounts_crypto::decrypt_store_envelope(&wrapper.envelope, app_data_dir)?;
             let store = serde_json::from_str(&plaintext).map_err(|err| {
                 io::Error::new(
@@ -114,7 +114,6 @@ fn decode_store_text(text: &str, app_data_dir: &Path) -> io::Result<(ProviderAcc
             })?;
             return Ok((store, false));
         }
-    }
 
     if provider_accounts_crypto::is_legacy_plaintext_store(trimmed) {
         let store = serde_json::from_str(trimmed).map_err(|err| {

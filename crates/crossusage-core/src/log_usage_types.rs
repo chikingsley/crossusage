@@ -247,11 +247,10 @@ pub fn expand_tilde(path: &str) -> std::path::PathBuf {
     if trimmed == "~" {
         return dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
     }
-    if let Some(rest) = trimmed.strip_prefix("~/") {
-        if let Some(home) = dirs::home_dir() {
+    if let Some(rest) = trimmed.strip_prefix("~/")
+        && let Some(home) = dirs::home_dir() {
             return home.join(rest);
         }
-    }
     std::path::PathBuf::from(trimmed)
 }
 

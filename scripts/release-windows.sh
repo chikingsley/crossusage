@@ -29,8 +29,9 @@ export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
   exit 1
 }
 
-npx tsc --noEmit
+npx tsc --noEmit --noUnusedLocals --noUnusedParameters
 bun run test
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ./scripts/build-windows.sh
 

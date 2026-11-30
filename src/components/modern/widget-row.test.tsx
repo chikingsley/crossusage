@@ -38,7 +38,7 @@ describe("WidgetRow", () => {
           paceMarkerPercent: 28.5,
           isBurningFast: true,
           burningFastSummary: "Runs out Mon 7:20 PM (3d 23h early)",
-          paceComparisonText: "Pace 33%/day vs 6.8%/day safe target",
+          paceComparisonText: "Burning 33% per day (safe pace: 6.8% per day)",
           textSecondary: "Resets in 5d",
         })}
       />,

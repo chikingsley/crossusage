@@ -68,17 +68,15 @@ pub fn query_daily_host_json(opts_json: &str) -> String {
 
 fn parse_since(since: &str) -> DateTime<Utc> {
     let digits: String = since.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.len() >= 8 {
-        if let (Ok(y), Ok(m), Ok(d)) = (
+    if digits.len() >= 8
+        && let (Ok(y), Ok(m), Ok(d)) = (
             digits[0..4].parse::<i32>(),
             digits[4..6].parse::<u32>(),
             digits[6..8].parse::<u32>(),
-        ) {
-            if let Some(date) = NaiveDate::from_ymd_opt(y, m, d) {
+        )
+            && let Some(date) = NaiveDate::from_ymd_opt(y, m, d) {
                 return date.and_hms_opt(0, 0, 0).expect("midnight").and_utc();
             }
-        }
-    }
     since_local_midnight(30)
 }
 
@@ -326,11 +324,10 @@ fn is_child_session_meta(payload: &serde_json::Map<String, Value>) -> bool {
     if payload.get("thread_source").and_then(|t| t.as_str()) == Some("subagent") {
         return true;
     }
-    if let Some(source) = payload.get("source").and_then(|s| s.as_object()) {
-        if has_non_null_value(source.get("subagent")) {
+    if let Some(source) = payload.get("source").and_then(|s| s.as_object())
+        && has_non_null_value(source.get("subagent")) {
             return true;
         }
-    }
     false
 }
 
@@ -396,17 +393,16 @@ fn parse_file(path: &Path) -> Vec<CodexEvent> {
         let payload = obj.get("payload").and_then(|p| p.as_object());
 
         if typ == "turn_context" {
-            if let Some(p) = payload {
-                if let Some(model) = model_name_in_map(p) {
+            if let Some(p) = payload
+                && let Some(model) = model_name_in_map(p) {
                     current_model = Some(model);
                 }
-            }
             continue;
         }
         if typ == "session_meta" && !saw_session_meta {
             saw_session_meta = true;
-            if let Some(p) = payload {
-                if is_child_session_meta(p) {
+            if let Some(p) = payload
+                && is_child_session_meta(p) {
                     if let Some(timestamp_raw) = obj.get("timestamp").and_then(|t| t.as_str()) {
                         if let Some(created) =
                             claude_usage_scanner::parse_iso_timestamp(timestamp_raw.trim())
@@ -419,7 +415,6 @@ fn parse_file(path: &Path) -> Vec<CodexEvent> {
                         replay_gate = Some(ChildReplayGate::UntilSelfTimedTaskStarted);
                     }
                 }
-            }
             continue;
         }
         if is_thread_settings
@@ -429,13 +424,12 @@ fn parse_file(path: &Path) -> Vec<CodexEvent> {
                 .and_then(|t| t.as_str())
                 == Some("thread_settings_applied")
         {
-            if let Some(p) = payload {
-                if let Some(tier) = service_tier_in_payload(p) {
+            if let Some(p) = payload
+                && let Some(tier) = service_tier_in_payload(p) {
                     current_tier_is_ultrafast = tier == "ultrafast";
                     current_tier_is_fast = !current_tier_is_ultrafast
                         && (tier == "fast" || tier == "priority");
                 }
-            }
             continue;
         }
         if typ != "event_msg" {
@@ -446,8 +440,8 @@ fn parse_file(path: &Path) -> Vec<CodexEvent> {
         };
         let payload_type = p.get("type").and_then(|t| t.as_str()).unwrap_or("");
         if payload_type == "task_started" {
-            if let Some(gate) = replay_gate {
-                if let Some(started_at) = p
+            if let Some(gate) = replay_gate
+                && let Some(started_at) = p
                     .get("started_at")
                     .and_then(|n| n.as_f64().or_else(|| n.as_i64().map(|i| i as f64)))
                 {
@@ -456,7 +450,6 @@ fn parse_file(path: &Path) -> Vec<CodexEvent> {
                         replay_gate = None;
                     }
                 }
-            }
             continue;
         }
         if payload_type != "token_count" {
@@ -481,11 +474,10 @@ fn parse_file(path: &Path) -> Vec<CodexEvent> {
             continue;
         }
 
-        if let (Some(t), Some(prev)) = (&totals, &previous_totals) {
-            if t.equal_counts(prev) {
+        if let (Some(t), Some(prev)) = (&totals, &previous_totals)
+            && t.equal_counts(prev) {
                 continue;
             }
-        }
 
         let usage = if let Some(info) = info {
             if let Some(last) = info.get("last_token_usage").and_then(|u| u.as_object()) {
@@ -603,8 +595,10 @@ pub(crate) fn auto_review_fallback(date: &str) -> String {
         .unwrap_or_else(|| "gpt-5".to_string())
 }
 
+type DedupEventKey = (i128, String, Option<String>, i32, i32, i32, i32);
+
 fn dedup_events(events: Vec<CodexEvent>) -> Vec<CodexEvent> {
-    let mut seen: HashSet<(i128, String, Option<String>, i32, i32, i32, i32)> = HashSet::new();
+    let mut seen: HashSet<DedupEventKey> = HashSet::new();
     let mut out = Vec::new();
     for e in events {
         let key = (
@@ -674,10 +668,9 @@ fn aggregate(events: &[CodexEvent], since: DateTime<Utc>, pricing: &ModelPricing
     }
 
     tokens_by_day
-        .keys()
+        .into_iter()
         .rev()
-        .cloned()
-        .map(|day| {
+        .map(|(day, total_tokens)| {
             let total_cost = if priced_days.contains(&day) {
                 cost_by_day.get(&day).copied()
             } else {
@@ -704,12 +697,12 @@ fn aggregate(events: &[CodexEvent], since: DateTime<Utc>, pricing: &ModelPricing
                 })
                 .unwrap_or_default();
             DailyUsageRow {
-                date: day.clone(),
                 input_tokens: *input_by_day.get(&day).unwrap_or(&0),
                 output_tokens: *output_by_day.get(&day).unwrap_or(&0),
                 cache_creation_tokens: 0,
                 cache_read_tokens: 0,
-                total_tokens: *tokens_by_day.get(&day).unwrap_or(&0),
+                date: day,
+                total_tokens,
                 total_cost,
                 cost_usd: total_cost,
                 models,
@@ -778,7 +771,7 @@ mod tests {
         fs::write(archived.join("a.jsonl"), "{}\n").unwrap();
         fs::write(archived.join("b.jsonl"), "{}\n").unwrap();
 
-        let files = session_files(&[root.clone()]);
+        let files = session_files(std::slice::from_ref(&root));
         let names: HashSet<_> = files
             .iter()
             .map(|f| f.path.file_name().unwrap().to_string_lossy().to_string())

@@ -139,10 +139,10 @@ pub fn update_tray_usage_summary(summary: &str) {
             items.push(&ctx.about);
             items.push(&ctx.quit);
 
-            if let Ok(new_menu) = Menu::with_items(&ctx.app_handle, &items) {
-                if let Some(tray) = ctx.app_handle.tray_by_id("tray") {
-                    let _ = tray.set_menu(Some(new_menu));
-                }
+            if let Ok(new_menu) = Menu::with_items(&ctx.app_handle, &items)
+                && let Some(tray) = ctx.app_handle.tray_by_id("tray")
+            {
+                let _ = tray.set_menu(Some(new_menu));
             }
             state.current_line_count = new_count;
         }

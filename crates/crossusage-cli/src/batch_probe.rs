@@ -4,7 +4,6 @@
 //! dropping a `Runtime` after `timeout!` can **block forever** on shutdown while a `spawn_blocking`
 //! probe is still running, which looked like “stuck on 11/16” after a timeout message.
 
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::Arc;
@@ -58,7 +57,7 @@ fn exit_if_interrupted(interrupt: Option<&Arc<AtomicBool>>) {
 /// skipping ahead — we do not join it). The process exits after `list` completes, so this is bounded.
 pub fn run_probe_with_timeout(
     plugin: &LoadedPlugin,
-    app_data: &PathBuf,
+    app_data: &std::path::Path,
     version: &str,
     interrupt: Option<&Arc<AtomicBool>>,
 ) -> PluginOutput {
@@ -68,7 +67,7 @@ pub fn run_probe_with_timeout(
     let deadline = Instant::now() + Duration::from_secs(timeout_sec);
 
     let plugin_thread = plugin.clone();
-    let app_data_thread = app_data.clone();
+    let app_data_thread = app_data.to_path_buf();
     let version_thread = version.to_string();
     let (tx, rx) = mpsc::channel();
     let _join = thread::spawn(move || {

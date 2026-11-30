@@ -1,9 +1,12 @@
+#[cfg(any(target_os = "linux", test))]
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+#[cfg(any(target_os = "linux", test))]
 const FREEDESKTOP_STEREO: &str = "/usr/share/sounds/freedesktop/stereo";
 
 /// Maps macOS alert names (shared with settings UI) to freedesktop sound files on Linux.
+#[cfg(any(target_os = "linux", test))]
 fn linux_sound_candidates(sound: &str) -> &'static [&'static str] {
     match sound {
         "Basso" => &["dialog-warning.oga", "complete.oga"],
@@ -24,6 +27,7 @@ fn linux_sound_candidates(sound: &str) -> &'static [&'static str] {
     }
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn first_existing_sound(candidates: &[&str]) -> Option<PathBuf> {
     let dirs = [
         FREEDESKTOP_STEREO,
@@ -131,17 +135,11 @@ pub fn play_usage_alert_sound(sound: String) -> Result<(), String> {
     }
 
     #[cfg(target_os = "linux")]
-    {
-        return play_linux(trimmed);
-    }
+    return play_linux(trimmed);
     #[cfg(target_os = "macos")]
-    {
-        return play_macos(trimmed);
-    }
+    return play_macos(trimmed);
     #[cfg(target_os = "windows")]
-    {
-        return play_windows(trimmed);
-    }
+    return play_windows(trimmed);
     #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
     {
         let _ = trimmed;

@@ -58,17 +58,15 @@ pub fn query_daily_host_json(opts_json: &str) -> String {
 
 fn parse_since(since: &str) -> DateTime<Utc> {
     let digits: String = since.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.len() >= 8 {
-        if let (Ok(y), Ok(m), Ok(d)) = (
+    if digits.len() >= 8
+        && let (Ok(y), Ok(m), Ok(d)) = (
             digits[0..4].parse::<i32>(),
             digits[4..6].parse::<u32>(),
             digits[6..8].parse::<u32>(),
-        ) {
-            if let Some(date) = NaiveDate::from_ymd_opt(y, m, d) {
+        )
+            && let Some(date) = NaiveDate::from_ymd_opt(y, m, d) {
                 return date.and_hms_opt(0, 0, 0).expect("midnight").and_utc();
             }
-        }
-    }
     since_local_midnight(30)
 }
 
@@ -123,15 +121,14 @@ fn collect_updates(dir: &Path, out: &mut Vec<DiscoveredFile>) {
         let path = entry.path();
         if path.is_dir() {
             collect_updates(&path, out);
-        } else if path.file_name().and_then(|n| n.to_str()) == Some("updates.jsonl") {
-            if let Ok(meta) = entry.metadata() {
+        } else if path.file_name().and_then(|n| n.to_str()) == Some("updates.jsonl")
+            && let Ok(meta) = entry.metadata() {
                 out.push(DiscoveredFile {
                     path,
                     size: meta.len(),
                     mtime: meta.modified().unwrap_or(SystemTime::UNIX_EPOCH),
                 });
             }
-        }
     }
 }
 

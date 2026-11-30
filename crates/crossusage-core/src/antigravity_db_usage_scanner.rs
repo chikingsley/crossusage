@@ -44,17 +44,15 @@ pub fn query_daily_host_json(opts_json: &str) -> String {
 
 fn parse_since(since: &str) -> DateTime<Utc> {
     let digits: String = since.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.len() >= 8 {
-        if let (Ok(y), Ok(m), Ok(d)) = (
+    if digits.len() >= 8
+        && let (Ok(y), Ok(m), Ok(d)) = (
             digits[0..4].parse::<i32>(),
             digits[4..6].parse::<u32>(),
             digits[6..8].parse::<u32>(),
-        ) {
-            if let Some(date) = NaiveDate::from_ymd_opt(y, m, d) {
+        )
+            && let Some(date) = NaiveDate::from_ymd_opt(y, m, d) {
                 return date.and_hms_opt(0, 0, 0).expect("midnight").and_utc();
             }
-        }
-    }
     since_local_midnight(30)
 }
 
@@ -276,10 +274,9 @@ fn aggregate(
     }
 
     tokens_by_day
-        .keys()
+        .into_iter()
         .rev()
-        .cloned()
-        .map(|day| {
+        .map(|(day, total_tokens)| {
             let total_cost = cost_by_day.get(&day).copied();
             let models: BTreeMap<String, ModelDayUsage> = models_by_day
                 .get(&day)
@@ -302,12 +299,12 @@ fn aggregate(
                 })
                 .unwrap_or_default();
             DailyUsageRow {
-                date: day.clone(),
                 input_tokens: *input_by_day.get(&day).unwrap_or(&0),
                 output_tokens: *output_by_day.get(&day).unwrap_or(&0),
                 cache_creation_tokens: 0,
                 cache_read_tokens: *cache_read_by_day.get(&day).unwrap_or(&0),
-                total_tokens: *tokens_by_day.get(&day).unwrap_or(&0),
+                date: day,
+                total_tokens,
                 total_cost,
                 cost_usd: total_cost,
                 models,

@@ -141,15 +141,16 @@ fn handle_connection(mut stream: TcpStream, _permit: ConnectionPermit) {
 /// Browsers attach Sec-Fetch-Site / Origin on cross-origin fetches; curl and scripts do not.
 /// We block those instead of bearer auth so `curl http://127.0.0.1:6736/v1/usage` stays zero-config.
 fn is_browser_cross_origin_request(request: &str) -> bool {
-    if let Some(site) = header_value(request, "Sec-Fetch-Site") {
-        if site.eq_ignore_ascii_case("cross-site") {
-            return true;
-        }
+    if let Some(site) = header_value(request, "Sec-Fetch-Site")
+        && site.eq_ignore_ascii_case("cross-site")
+    {
+        return true;
     }
-    if let Some(origin) = header_value(request, "Origin") {
-        if !origin.is_empty() && !origin_is_loopback(origin) {
-            return true;
-        }
+    if let Some(origin) = header_value(request, "Origin")
+        && !origin.is_empty()
+        && !origin_is_loopback(origin)
+    {
+        return true;
     }
     false
 }
@@ -159,10 +160,10 @@ fn header_value<'a>(request: &'a str, name: &str) -> Option<&'a str> {
         if line.is_empty() {
             break;
         }
-        if let Some((key, value)) = line.split_once(':') {
-            if key.trim().eq_ignore_ascii_case(name) {
-                return Some(value.trim());
-            }
+        if let Some((key, value)) = line.split_once(':')
+            && key.trim().eq_ignore_ascii_case(name)
+        {
+            return Some(value.trim());
         }
     }
     None
@@ -185,14 +186,15 @@ fn route(method: &str, path: &str, raw_path: &str) -> String {
         };
     }
 
-    if let Some(provider_id) = path.strip_prefix("/v1/usage/") {
-        if !provider_id.is_empty() && !provider_id.contains('/') {
-            return match method {
-                "GET" => handle_get_usage_single(provider_id),
-                "OPTIONS" => response_no_content(),
-                _ => response_method_not_allowed(),
-            };
-        }
+    if let Some(provider_id) = path.strip_prefix("/v1/usage/")
+        && !provider_id.is_empty()
+        && !provider_id.contains('/')
+    {
+        return match method {
+            "GET" => handle_get_usage_single(provider_id),
+            "OPTIONS" => response_no_content(),
+            _ => response_method_not_allowed(),
+        };
     }
 
     if path == "/v1/limits" {
@@ -203,14 +205,15 @@ fn route(method: &str, path: &str, raw_path: &str) -> String {
         };
     }
 
-    if let Some(provider_id) = path.strip_prefix("/v1/limits/") {
-        if !provider_id.is_empty() && !provider_id.contains('/') {
-            return match method {
-                "GET" => handle_get_limits_single(provider_id),
-                "OPTIONS" => response_no_content(),
-                _ => response_method_not_allowed(),
-            };
-        }
+    if let Some(provider_id) = path.strip_prefix("/v1/limits/")
+        && !provider_id.is_empty()
+        && !provider_id.contains('/')
+    {
+        return match method {
+            "GET" => handle_get_limits_single(provider_id),
+            "OPTIONS" => response_no_content(),
+            _ => response_method_not_allowed(),
+        };
     }
 
     if path == "/v1/history/quota" {
@@ -244,12 +247,11 @@ fn parse_limit_query(raw_path: &str, default: u32) -> u32 {
     let query = raw_path.split('?').nth(1).unwrap_or("");
     for part in query.split('&') {
         let mut kv = part.splitn(2, '=');
-        if kv.next() == Some("limit") {
-            if let Some(v) = kv.next() {
-                if let Ok(n) = v.parse::<u32>() {
-                    return n.clamp(1, 2000);
-                }
-            }
+        if kv.next() == Some("limit")
+            && let Some(v) = kv.next()
+            && let Ok(n) = v.parse::<u32>()
+        {
+            return n.clamp(1, 2000);
         }
     }
     default

@@ -63,17 +63,15 @@ pub fn query_daily_host_json(opts_json: &str) -> String {
 
 fn parse_since(since: &str) -> DateTime<Utc> {
     let digits: String = since.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.len() >= 8 {
-        if let (Ok(y), Ok(m), Ok(d)) = (
+    if digits.len() >= 8
+        && let (Ok(y), Ok(m), Ok(d)) = (
             digits[0..4].parse::<i32>(),
             digits[4..6].parse::<u32>(),
             digits[6..8].parse::<u32>(),
-        ) {
-            if let Some(date) = NaiveDate::from_ymd_opt(y, m, d) {
+        )
+            && let Some(date) = NaiveDate::from_ymd_opt(y, m, d) {
                 return date.and_hms_opt(0, 0, 0).expect("midnight").and_utc();
             }
-        }
-    }
     since_local_midnight(30)
 }
 
@@ -150,17 +148,16 @@ fn claude_roots(home_path: Option<&str>) -> Vec<PathBuf> {
                 continue;
             }
             let mut url = expand_tilde(part);
-            if url.file_name().is_some_and(|n| n == "projects") && url.is_dir() {
-                if let Some(parent) = url.parent() {
+            if url.file_name().is_some_and(|n| n == "projects") && url.is_dir()
+                && let Some(parent) = url.parent() {
                     url = parent.to_path_buf();
                 }
-            }
             push_root(&mut roots, &mut seen, url);
         }
     }
 
-    if roots.is_empty() {
-        if let Some(home) = dirs::home_dir() {
+    if roots.is_empty()
+        && let Some(home) = dirs::home_dir() {
             let xdg = std::env::var("XDG_CONFIG_HOME")
                 .ok()
                 .filter(|s| !s.is_empty())
@@ -172,7 +169,6 @@ fn claude_roots(home_path: Option<&str>) -> Vec<PathBuf> {
                 push_root(&mut roots, &mut seen, sandbox);
             }
         }
-    }
 
     roots
 }
@@ -196,11 +192,10 @@ fn cowork_claude_dirs(home: &Path) -> Vec<PathBuf> {
                 .map(|rd| rd.flatten().map(|e| e.path()).collect())
                 .unwrap_or_default();
             for holder in sessions.clone() {
-                if holder.file_name().is_some_and(|n| n == "agent") {
-                    if let Ok(agent_children) = fs::read_dir(&holder) {
+                if holder.file_name().is_some_and(|n| n == "agent")
+                    && let Ok(agent_children) = fs::read_dir(&holder) {
                         sessions.extend(agent_children.flatten().map(|e| e.path()));
                     }
-                }
             }
             for session in sessions {
                 dirs.push(session.join(".claude"));
@@ -230,15 +225,14 @@ fn walk_jsonl(dir: &Path, out: &mut Vec<DiscoveredFile>) {
         let path = entry.path();
         if path.is_dir() {
             walk_jsonl(&path, out);
-        } else if path.extension().is_some_and(|e| e == "jsonl") {
-            if let Ok(meta) = entry.metadata() {
+        } else if path.extension().is_some_and(|e| e == "jsonl")
+            && let Ok(meta) = entry.metadata() {
                 out.push(DiscoveredFile {
                     path,
                     size: meta.len(),
                     mtime: meta.modified().unwrap_or(SystemTime::UNIX_EPOCH),
                 });
             }
-        }
     }
 }
 
@@ -376,11 +370,10 @@ fn token_breakdown(usage: &Value) -> Option<(TokenBreakdown, bool)> {
     let input = crate::log_usage_types::bounded_token_json(Some(input_v));
     let output = crate::log_usage_types::bounded_token_json(Some(output_v));
     let speed = usage.get("speed").and_then(|s| s.as_str());
-    if let Some(s) = speed {
-        if s != "fast" && s != "standard" {
+    if let Some(s) = speed
+        && s != "fast" && s != "standard" {
             return None;
         }
-    }
     let (cache_write5m, cache_write1h) = if let Some(cache_creation) = usage.get("cache_creation") {
         (
             crate::log_usage_types::bounded_token_json(cache_creation.get("ephemeral_5m_input_tokens")),
@@ -406,24 +399,21 @@ fn token_breakdown(usage: &Value) -> Option<(TokenBreakdown, bool)> {
 }
 
 fn is_valid_entry(object: &Value, message: &Value) -> bool {
-    if let Some(version) = object.get("version").and_then(|v| v.as_str()) {
-        if !is_semver_prefix(version) {
+    if let Some(version) = object.get("version").and_then(|v| v.as_str())
+        && !is_semver_prefix(version) {
             return false;
         }
-    }
     for key in ["sessionId", "requestId"] {
-        if let Some(text) = object.get(key).and_then(|v| v.as_str()) {
-            if text.is_empty() {
+        if let Some(text) = object.get(key).and_then(|v| v.as_str())
+            && text.is_empty() {
                 return false;
             }
-        }
     }
     for key in ["id", "model"] {
-        if let Some(text) = message.get(key).and_then(|v| v.as_str()) {
-            if text.is_empty() {
+        if let Some(text) = message.get(key).and_then(|v| v.as_str())
+            && text.is_empty() {
                 return false;
             }
-        }
     }
     true
 }
@@ -577,10 +567,9 @@ fn aggregate(entries: &[ClaudeEntry], since: DateTime<Utc>, pricing: &ModelPrici
     }
 
     tokens_by_day
-        .keys()
+        .into_iter()
         .rev()
-        .cloned()
-        .map(|day| {
+        .map(|(day, total_tokens)| {
             let total_cost = if priced_days.contains(&day) {
                 cost_by_day.get(&day).copied()
             } else {
@@ -607,12 +596,12 @@ fn aggregate(entries: &[ClaudeEntry], since: DateTime<Utc>, pricing: &ModelPrici
                 })
                 .unwrap_or_default();
             DailyUsageRow {
-                date: day.clone(),
                 input_tokens: *input_by_day.get(&day).unwrap_or(&0),
                 output_tokens: *output_by_day.get(&day).unwrap_or(&0),
                 cache_creation_tokens: *cache_create_by_day.get(&day).unwrap_or(&0),
                 cache_read_tokens: *cache_read_by_day.get(&day).unwrap_or(&0),
-                total_tokens: *tokens_by_day.get(&day).unwrap_or(&0),
+                date: day,
+                total_tokens,
                 total_cost,
                 cost_usd: total_cost,
                 models,

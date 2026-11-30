@@ -76,31 +76,29 @@ pub fn normalize_remote_url(raw: &str) -> Result<String, String> {
 
 pub fn load_config(app_data_dir: &Path) -> RemoteHostConfig {
     let path = config_path(app_data_dir);
-    if let Ok(raw) = fs::read_to_string(&path) {
-        if let Ok(parsed) = serde_json::from_str::<RemoteHostConfig>(&raw) {
-            if let Ok(url) = normalize_remote_url(&parsed.url) {
-                if !url.is_empty() {
-                    return RemoteHostConfig {
-                        url,
-                        token: parsed.token.trim().to_string(),
-                    };
-                }
-            }
-        }
+    if let Ok(raw) = fs::read_to_string(&path)
+        && let Ok(parsed) = serde_json::from_str::<RemoteHostConfig>(&raw)
+        && let Ok(url) = normalize_remote_url(&parsed.url)
+        && !url.is_empty()
+    {
+        return RemoteHostConfig {
+            url,
+            token: parsed.token.trim().to_string(),
+        };
     }
 
     let env_url = std::env::var("CROSSUSAGE_REMOTE_URL").unwrap_or_default();
-    if let Ok(url) = normalize_remote_url(&env_url) {
-        if !url.is_empty() {
-            let env_token = std::env::var("CROSSUSAGE_REMOTE_TOKEN")
-                .unwrap_or_default()
-                .trim()
-                .to_string();
-            return RemoteHostConfig {
-                url,
-                token: env_token,
-            };
-        }
+    if let Ok(url) = normalize_remote_url(&env_url)
+        && !url.is_empty()
+    {
+        let env_token = std::env::var("CROSSUSAGE_REMOTE_TOKEN")
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        return RemoteHostConfig {
+            url,
+            token: env_token,
+        };
     }
 
     RemoteHostConfig::default()

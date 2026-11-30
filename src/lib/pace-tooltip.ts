@@ -170,33 +170,27 @@ export function formatProjectedExhaustLabel(
   return `${monthDay}, ${timeText}`
 }
 
-export function formatRatePerUnit(ratePct: number, unit: RateUnit): string {
-  const suffix = unit === "day" ? "%/d" : "%/h"
-  if (!Number.isFinite(ratePct) || ratePct <= 0) return `0${suffix}`
-  if (ratePct < 0.1) return `<0.1${suffix}`
+function formatRateValue(ratePct: number): string {
+  if (!Number.isFinite(ratePct) || ratePct <= 0) return "0%"
+  if (ratePct < 0.1) return "<0.1%"
   if (ratePct < 10) {
     const rounded = Math.round(ratePct * 10) / 10
     const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
-    return `${text}${suffix}`
+    return `${text}%`
   }
-  return `${Math.round(ratePct)}${suffix}`
+  return `${Math.round(ratePct)}%`
+}
+
+export function formatRatePerUnit(ratePct: number, unit: RateUnit): string {
+  const suffix = unit === "day" ? "/d" : "/h"
+  return `${formatRateValue(ratePct)}${suffix}`
 }
 
 export function formatPaceComparisonText(forecast: PaceForecast): string {
-  const unitSuffix = forecast.rateUnit === "day" ? "%/day" : "%/hr"
-  const formatLong = (rate: number) => {
-    if (!Number.isFinite(rate) || rate <= 0) return `0${unitSuffix}`
-    if (rate < 0.1) return `<0.1${unitSuffix}`
-    if (rate < 10) {
-      const rounded = Math.round(rate * 10) / 10
-      const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
-      return `${text}${unitSuffix}`
-    }
-    return `${Math.round(rate)}${unitSuffix}`
-  }
-  const nowRate = formatLong(forecast.currentRatePctPerUnit)
-  const targetRate = formatLong(forecast.safeTargetRatePctPerUnit)
-  return `Pace ${nowRate} vs ${targetRate} safe target`
+  const unitLabel = forecast.rateUnit === "day" ? "per day" : "per hour"
+  const nowRate = formatRateValue(forecast.currentRatePctPerUnit)
+  const targetRate = formatRateValue(forecast.safeTargetRatePctPerUnit)
+  return `Burning ${nowRate} ${unitLabel} (safe pace: ${targetRate} ${unitLabel})`
 }
 
 export function formatBurningFastInlineSummary({

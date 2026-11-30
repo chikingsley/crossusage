@@ -195,6 +195,7 @@ fn spawn_initial_probe_batch(
     });
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     config: CliConfig,
     config_path: PathBuf,
@@ -332,10 +333,10 @@ fn enforce_min_pane_ratios(mut out: [u16; 3]) -> [u16; 3] {
     if sum == 0 {
         return [22, 48, 30];
     }
-    for i in 0..3 {
-        if out[i] < MIN {
-            sum += (MIN - out[i]) as u32;
-            out[i] = MIN;
+    for item in &mut out {
+        if *item < MIN {
+            sum += (MIN - *item) as u32;
+            *item = MIN;
         }
     }
     if sum > 100 {
@@ -343,9 +344,9 @@ fn enforce_min_pane_ratios(mut out: [u16; 3]) -> [u16; 3] {
         while excess > 0 {
             let mut mi = 0usize;
             let mut mv = 0u16;
-            for i in 0..3 {
-                if out[i] > mv {
-                    mv = out[i];
+            for (i, &val) in out.iter().enumerate() {
+                if val > mv {
+                    mv = val;
                     mi = i;
                 }
             }
@@ -393,7 +394,7 @@ fn run_inner(
     state: &mut AppState,
     plugins: &Arc<Vec<LoadedPlugin>>,
     selected_indices: &[usize],
-    app_data: &PathBuf,
+    app_data: &std::path::Path,
     version: &str,
     rx: &Receiver<ProbeMsg>,
     tx: &Sender<ProbeMsg>,
@@ -477,9 +478,9 @@ fn run_inner(
                 let h = Layout::default()
                     .direction(Direction::Horizontal)
                     .constraints([
-                        Constraint::Percentage(layout_ratios[0] as u16),
-                        Constraint::Percentage(layout_ratios[1] as u16),
-                        Constraint::Percentage(layout_ratios[2] as u16),
+                        Constraint::Percentage(layout_ratios[0]),
+                        Constraint::Percentage(layout_ratios[1]),
+                        Constraint::Percentage(layout_ratios[2]),
                     ])
                     .split(main_area);
 
@@ -545,7 +546,7 @@ fn handle_terminal_event(
     state: &mut AppState,
     plugins: &Arc<Vec<LoadedPlugin>>,
     selected_indices: &[usize],
-    app_data: &PathBuf,
+    app_data: &std::path::Path,
     version: &str,
     tx: &Sender<ProbeMsg>,
     terminal: &mut Terminal<CrosstermBackend<Stdout>>,
@@ -722,7 +723,7 @@ fn maybe_schedule_probe(
     state: &mut AppState,
     plugins: &Arc<Vec<LoadedPlugin>>,
     selected_indices: &[usize],
-    app_data: &PathBuf,
+    app_data: &std::path::Path,
     version: &str,
     tx: &Sender<ProbeMsg>,
     handle: &tokio::runtime::Handle,
@@ -757,7 +758,7 @@ fn maybe_schedule_probe(
         let idx = selected_indices[i];
         let plugin_for_err = plugins[idx].clone();
         let plugins_block = Arc::clone(plugins);
-        let app_data = app_data.clone();
+        let app_data = app_data.to_path_buf();
         let version = version.to_string();
         let tx = tx.clone();
         handle.spawn(async move {
@@ -776,7 +777,7 @@ fn spawn_full_probe(
     state: &mut AppState,
     plugins: &Arc<Vec<LoadedPlugin>>,
     selected_indices: &[usize],
-    app_data: &PathBuf,
+    app_data: &std::path::Path,
     version: &str,
     tx: &Sender<ProbeMsg>,
     handle: &tokio::runtime::Handle,
@@ -787,7 +788,7 @@ fn spawn_full_probe(
     state.probe_busy = true;
     state.refreshing = true;
     let plugins = Arc::clone(plugins);
-    let app_data = app_data.clone();
+    let app_data = app_data.to_path_buf();
     let version = version.to_string();
     let indices = selected_indices.to_vec();
     let tx = tx.clone();
@@ -886,7 +887,7 @@ fn draw_charts(f: &mut Frame, area: Rect, state: &AppState, theme: &Theme) {
 
     let o = state.outputs.get(state.selected);
     let m = o
-        .map(|o| NormalizedMetricsMapper::from_output(o))
+        .map(NormalizedMetricsMapper::from_output)
         .unwrap_or_default();
     let vals = state
         .rings
@@ -949,7 +950,7 @@ fn draw_detail_table(f: &mut Frame, area: Rect, state: &AppState, theme: &Theme,
     let inner = block.inner(area);
     let o = state.outputs.get(state.selected);
     let text = o
-        .map(|o| format_plugin_lines(o))
+        .map(format_plugin_lines)
         .unwrap_or_else(|| "(none)".into());
     let p = Paragraph::new(text)
         .style(Style::default().fg(theme.fg))

@@ -31,22 +31,12 @@ pub struct TrayHoverGroup {
     pub items: Vec<TrayHoverItem>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TrayHoverModel {
     pub dark: bool,
     pub glass: bool,
     pub groups: Vec<TrayHoverGroup>,
-}
-
-impl Default for TrayHoverModel {
-    fn default() -> Self {
-        Self {
-            dark: false,
-            glass: false,
-            groups: Vec::new(),
-        }
-    }
 }
 
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
@@ -416,6 +406,7 @@ fn show_without_focus(window: &tauri::WebviewWindow) {
 
 /// Place the card above the tray icon when it fits, otherwise below, then clamp to the work area.
 #[cfg_attr(not(any(test, target_os = "windows")), allow(dead_code))]
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn hover_origin(
     icon_x: i32,
     icon_y: i32,

@@ -1,6 +1,5 @@
-## CrossUsage 1.6.4
+## CrossUsage 1.6.5
 
-- Simplified **Burning Fast** sub-line to clear run-out forecast (`Runs out Wed 6:36 PM (2d 4h early)`) with rate comparison (`Pace 21%/day vs 12%/day safe target`) in tooltip.
-- Distributed `Resets in ...` cleanly to the right side of each progress sub-row with subtle row dividers so adjacent rows stay readable.
-- Made the top **Burning Fast** alert strip a compact single line per metric.
-- Auto-fitted the Windows Dashboard height on open/refresh so enabled cards fit cleanly without scrolling or awkward clipping.
+- Removed glowing title shadows, cursor spotlights, floating cards, and background FX while keeping gentle status-dot breathing.
+- Replaced abbreviated pace unit suffixes with plain-English tooltip phrasing (`Burning X% per day/hour (safe pace: Y% per day/hour)`) and extracted shared rate-formatting logic.
+- Resolved all Rust Clippy and Windows/Linux compiler warnings and added strict `tsc --noUnusedLocals --noUnusedParameters` + `cargo clippy -- -D warnings` gates to `scripts/release-windows.sh`.

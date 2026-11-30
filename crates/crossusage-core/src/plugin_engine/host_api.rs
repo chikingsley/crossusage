@@ -222,11 +222,10 @@ fn resolve_env_value(name: &str) -> Option<String> {
         return Some(value);
     }
 
-    if let Ok(cache) = terminal_env_cache().lock() {
-        if let Some(cached) = cache.get(name) {
+    if let Ok(cache) = terminal_env_cache().lock()
+        && let Some(cached) = cache.get(name) {
             return cached.clone();
         }
-    }
 
     let resolved = read_env_from_interactive_shells(name);
     if let Ok(mut cache) = terminal_env_cache().lock() {
@@ -657,7 +656,7 @@ pub fn inject_host_api<'js>(
     base_plugin_id: &str,
     instance_id: &str,
     account: Option<&ProviderAccountContext>,
-    app_data_dir: &PathBuf,
+    app_data_dir: &Path,
     app_version: &str,
 ) -> rquickjs::Result<()> {
     inject_host_api_with_deadline(
@@ -676,7 +675,7 @@ pub(crate) fn inject_host_api_with_deadline<'js>(
     base_plugin_id: &str,
     instance_id: &str,
     account: Option<&ProviderAccountContext>,
-    app_data_dir: &PathBuf,
+    app_data_dir: &Path,
     app_version: &str,
     deadline: ProbeDeadline,
 ) -> rquickjs::Result<()> {
@@ -775,7 +774,7 @@ fn inject_log<'js>(ctx: &Ctx<'js>, host: &Object<'js>, plugin_id: &str) -> rquic
 fn home_dir() -> Option<std::path::PathBuf> {
     dirs::home_dir()
         .or_else(|| std::env::var_os("HOME").map(std::path::PathBuf::from))
-        .or_else(|| {
+        .or({
             #[cfg(windows)]
             {
                 std::env::var_os("USERPROFILE").map(std::path::PathBuf::from)
@@ -892,11 +891,11 @@ fn decode_windows_keyring_utf16le_secret(secret: &[u8]) -> Result<String, String
     if secret.is_empty() {
         return Err("UTF-16LE credential is empty".to_string());
     }
-    if secret.len() % 2 != 0 {
+    if !secret.len().is_multiple_of(2) {
         return Err("UTF-16LE credential has odd length".to_string());
     }
     let units: Vec<u16> = secret
-        .chunks_exact(2)
+        .as_chunks::<2>().0.iter()
         .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
         .collect();
     let value = String::from_utf16(&units)
@@ -1026,8 +1025,8 @@ fn read_platform_keyring_password(service: &str, account: Option<&str>) -> Resul
 
         #[cfg(target_os = "linux")]
         {
-            return read_linux_secret_tool_password(service, account)
-                .map_err(|secret_tool_err| format!("{keyring_err}; {secret_tool_err}"));
+            read_linux_secret_tool_password(service, account)
+                .map_err(|secret_tool_err| format!("{keyring_err}; {secret_tool_err}"))
         }
 
         #[cfg(not(target_os = "linux"))]
@@ -1073,13 +1072,12 @@ fn inject_fs<'js>(ctx: &Ctx<'js>, host: &Object<'js>) -> rquickjs::Result<()> {
             move |ctx_inner: Ctx<'_>, path: String, content: String| -> rquickjs::Result<()> {
                 reject_path_traversal(&ctx_inner, &path)?;
                 let expanded = expand_path(&path);
-                if let Some(parent) = std::path::Path::new(&expanded).parent() {
-                    if !parent.as_os_str().is_empty() {
+                if let Some(parent) = std::path::Path::new(&expanded).parent()
+                    && !parent.as_os_str().is_empty() {
                         std::fs::create_dir_all(parent).map_err(|e| {
                             Exception::throw_message(&ctx_inner, &e.to_string())
                         })?;
                     }
-                }
                 std::fs::write(&expanded, &content)
                     .map_err(|e| Exception::throw_message(&ctx_inner, &e.to_string()))?;
                 // Keep plugin credential/cache files private on Unix (#910).
@@ -1915,6 +1913,7 @@ pub(crate) fn take_http_mock_requests() -> Vec<CapturedHttpRequest> {
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(target_os = "windows", allow(dead_code))]
 struct LsDiscoverOpts {
     process_name: String,
     markers: Vec<String>,
@@ -2190,12 +2189,11 @@ fn ls_parse_listening_ports(output: &str) -> Vec<i32> {
         for token in line.split_whitespace().rev() {
             if let Some(colon_pos) = token.rfind(':') {
                 let port_str = &token[colon_pos + 1..];
-                if let Ok(port) = port_str.parse::<i32>() {
-                    if port > 0 && port < 65536 {
+                if let Ok(port) = port_str.parse::<i32>()
+                    && port > 0 && port < 65536 {
                         ports.insert(port);
                         break;
                     }
-                }
             }
         }
     }
@@ -2206,10 +2204,10 @@ fn inject_usage_daily<'js>(
     ctx: &Ctx<'js>,
     host: &Object<'js>,
     instance_id: &str,
-    app_data_dir: &PathBuf,
+    app_data_dir: &Path,
 ) -> rquickjs::Result<()> {
     let usage_daily_obj = Object::new(ctx.clone())?;
-    let app_data = app_data_dir.clone();
+    let app_data = app_data_dir.to_path_buf();
     let iid = instance_id.to_string();
 
     usage_daily_obj.set(
@@ -3192,8 +3190,8 @@ fn inject_keychain<'js>(
                     .args(["find-generic-password", "-s", &service])
                     .output();
 
-                if let Ok(output) = find_output {
-                    if output.status.success() {
+                if let Ok(output) = find_output
+                    && output.status.success() {
                         let stdout = String::from_utf8_lossy(&output.stdout);
                         for line in stdout.lines() {
                             if let Some(start) = line.find("\"acct\"<blob>=\"") {
@@ -3205,7 +3203,6 @@ fn inject_keychain<'js>(
                             }
                         }
                     }
-                }
 
                 let output = if let Some(ref acct) = account_arg {
                     std::process::Command::new("security")
@@ -3419,16 +3416,14 @@ fn reject_path_traversal<'js>(ctx: &Ctx<'js>, path: &str) -> rquickjs::Result<()
 }
 
 fn expand_path(path: &str) -> String {
-    if path == "~" {
-        if let Some(home) = home_dir() {
+    if path == "~"
+        && let Some(home) = home_dir() {
             return home.to_string_lossy().to_string();
         }
-    }
-    if path.starts_with("~/") {
-        if let Some(home) = home_dir() {
+    if path.starts_with("~/")
+        && let Some(home) = home_dir() {
             return home.join(&path[2..]).to_string_lossy().to_string();
         }
-    }
     path.to_string()
 }
 

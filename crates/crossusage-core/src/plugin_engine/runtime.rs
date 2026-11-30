@@ -3,7 +3,6 @@ use crate::plugin_engine::manifest::LoadedPlugin;
 use crate::provider_accounts::ProviderAccountContext;
 use rquickjs::{Array, Context, Ctx, Error, Object, Promise, Runtime, Value};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 const PROBE_TIMEOUT_SECS: u64 = 30;
@@ -89,13 +88,13 @@ pub struct PluginOutput {
     pub icon_url: String,
 }
 
-pub fn run_probe(plugin: &LoadedPlugin, app_data_dir: &PathBuf, app_version: &str) -> PluginOutput {
+pub fn run_probe(plugin: &LoadedPlugin, app_data_dir: &std::path::Path, app_version: &str) -> PluginOutput {
     run_probe_with_account(plugin, app_data_dir, app_version, None)
 }
 
 pub fn run_probe_with_account(
     plugin: &LoadedPlugin,
-    app_data_dir: &PathBuf,
+    app_data_dir: &std::path::Path,
     app_version: &str,
     account: Option<ProviderAccountContext>,
 ) -> PluginOutput {
@@ -110,7 +109,7 @@ pub fn run_probe_with_account(
 
 fn run_probe_with_account_timeout(
     plugin: &LoadedPlugin,
-    app_data_dir: &PathBuf,
+    app_data_dir: &std::path::Path,
     app_version: &str,
     account: Option<ProviderAccountContext>,
     timeout: Duration,
@@ -148,7 +147,7 @@ fn run_probe_with_account_timeout(
         .unwrap_or_else(|| plugin.manifest.name.clone());
     let entry_script = plugin.entry_script.clone();
     let icon_url = plugin.icon_data_url.clone();
-    let app_data = app_data_dir.clone();
+    let app_data = app_data_dir.to_path_buf();
 
     ctx.with(|ctx| {
         if host_api::inject_host_api_with_deadline(
@@ -326,7 +325,7 @@ fn run_probe_with_account_timeout(
 /// Returns the string result of the function, or an error message.
 pub fn run_plugin_action(
     plugin: &LoadedPlugin,
-    app_data_dir: &PathBuf,
+    app_data_dir: &std::path::Path,
     app_version: &str,
     action: &str,
     args_json: &str,
@@ -351,7 +350,7 @@ pub fn run_plugin_action(
         .map(|account| account.base_provider_id.clone())
         .unwrap_or_else(|| plugin.manifest.id.clone());
     let entry_script = plugin.entry_script.clone();
-    let app_data = app_data_dir.clone();
+    let app_data = app_data_dir.to_path_buf();
     let action_name = action.to_string();
     let args_json = args_json.to_string();
 
@@ -465,14 +464,13 @@ fn parse_reset_credit_expiries(line: &Object) -> Option<Vec<String>> {
         let Ok(value) = arr.get::<Value>(idx) else {
             continue;
         };
-        if let Some(s) = value.as_string() {
-            if let Ok(text) = s.to_string() {
+        if let Some(s) = value.as_string()
+            && let Ok(text) = s.to_string() {
                 let trimmed = text.trim();
                 if !trimmed.is_empty() {
                     out.push(trimmed.to_string());
                 }
             }
-        }
     }
     if out.is_empty() {
         None
@@ -673,7 +671,7 @@ fn parse_lines(result: &Object) -> Result<Vec<MetricLine>, String> {
                                     // ISO-like but missing timezone: assume UTC.
                                     let is_missing_tz =
                                         value.contains('T') && !value.ends_with('Z') && {
-                                            let tail = value.splitn(2, 'T').nth(1).unwrap_or("");
+                                            let tail = value.split_once('T').map(|x| x.1).unwrap_or("");
                                             !tail.contains('+') && !tail.contains('-')
                                         };
                                     if is_missing_tz {

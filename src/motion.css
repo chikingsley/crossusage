@@ -7,10 +7,7 @@
 }
 
 .app-panel-surface {
-  --mx: 0.5;
-  --my: 0.5;
   isolation: isolate;
-  animation: motion-panel-in 0.7s var(--motion-spring) backwards;
 }
 
 .app-panel-surface > * {
@@ -18,87 +15,20 @@
   z-index: 1;
 }
 
-.app-panel-surface::before {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    380px circle at calc(var(--mx) * 100%) calc(var(--my) * 100%),
-    color-mix(in srgb, var(--primary) 22%, transparent),
-    transparent 62%
-  );
-  opacity: 0.4;
-  transition: opacity 0.4s var(--motion-out);
-}
-
-.app-main-pane,
-.app-panel-surface > nav {
-  animation: motion-pane-in 0.7s var(--motion-out) 0.08s both;
-}
-
 .motion-view {
-  animation: motion-view-in 0.48s var(--motion-out) both;
-}
-
-.motion-stagger > * {
-  animation: motion-rise 0.72s var(--motion-spring) both;
-  animation-delay: calc(var(--i, 0) * 70ms);
+  animation: motion-view-in 0.2s var(--motion-out) both;
 }
 
 .motion-card {
-  transition:
-    transform 0.45s var(--motion-spring),
-    box-shadow 0.45s var(--motion-out),
-    filter 0.45s var(--motion-out),
-    border-color 0.3s ease;
-}
-
-.motion-card:hover {
-  transform: translateY(-3px);
-  box-shadow:
-    0 12px 28px -16px color-mix(in srgb, var(--foreground) 28%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--primary) 28%, transparent);
-  filter: saturate(1.08);
-  z-index: 2;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .motion-nav-btn {
-  transition:
-    transform 0.35s var(--motion-spring),
-    background-color 0.25s ease,
-    color 0.25s ease;
-}
-
-.motion-nav-btn:hover {
-  transform: scale(1.05);
-}
-
-.motion-nav-btn:active {
-  transform: scale(0.92);
-}
-
-.motion-nav-btn[data-active="true"]::before {
-  animation: motion-rail 0.45s var(--motion-spring) both;
-  box-shadow: 0 0 12px var(--primary);
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .motion-tab {
-  transition:
-    transform 0.35s var(--motion-spring),
-    background-color 0.25s ease,
-    color 0.2s ease,
-    box-shadow 0.35s var(--motion-out);
-}
-
-.motion-tab:hover {
-  transform: translateY(-1px) scale(1.03);
-}
-
-.motion-tab[data-active="true"] {
-  animation: motion-tab-pop 0.5s var(--motion-spring) both;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .motion-bar-fill {

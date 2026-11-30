@@ -149,7 +149,7 @@ pub fn list_recent(
     }
     let conn = Connection::open(&path)?;
     init_schema(&conn)?;
-    let lim = i64::from(limit).max(1).min(500);
+    let lim = i64::from(limit).clamp(1, 500);
 
     let mut out = Vec::new();
     if let Some(id) = instance_id {

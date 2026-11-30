@@ -6,6 +6,7 @@ import {
   formatBurningFastInlineSummary,
   formatCompactDuration,
   formatDeficitText,
+  formatPaceComparisonText,
   formatProjectedExhaustLabel,
   formatRatePerUnit,
   formatRunsOutText,
@@ -320,5 +321,8 @@ describe("formatDeficitText", () => {
     })
     expect(summary).toContain("Runs out ")
     expect(summary).toContain("early)")
+    expect(formatPaceComparisonText(forecast!)).toBe(
+      "Burning 33% per day (safe pace: 6.8% per day)",
+    )
   })
 })

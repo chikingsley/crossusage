@@ -70,17 +70,15 @@ pub fn query_daily_for_card(card_id: &str, since_compact: &str) -> Vec<DailyUsag
 
 fn parse_since(since: &str) -> DateTime<Utc> {
     let digits: String = since.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.len() >= 8 {
-        if let (Ok(y), Ok(m), Ok(d)) = (
+    if digits.len() >= 8
+        && let (Ok(y), Ok(m), Ok(d)) = (
             digits[0..4].parse::<i32>(),
             digits[4..6].parse::<u32>(),
             digits[6..8].parse::<u32>(),
-        ) {
-            if let Some(date) = NaiveDate::from_ymd_opt(y, m, d) {
+        )
+            && let Some(date) = NaiveDate::from_ymd_opt(y, m, d) {
                 return date.and_hms_opt(0, 0, 0).expect("midnight").and_utc();
             }
-        }
-    }
     since_local_midnight(30)
 }
 
@@ -121,15 +119,14 @@ fn walk_jsonl(dir: &Path, out: &mut Vec<DiscoveredFile>) {
         let path = entry.path();
         if path.is_dir() {
             walk_jsonl(&path, out);
-        } else if path.extension().is_some_and(|e| e == "jsonl") {
-            if let Ok(meta) = entry.metadata() {
+        } else if path.extension().is_some_and(|e| e == "jsonl")
+            && let Ok(meta) = entry.metadata() {
                 out.push(DiscoveredFile {
                     path,
                     size: meta.len(),
                     mtime: meta.modified().unwrap_or(SystemTime::UNIX_EPOCH),
                 });
             }
-        }
     }
 }
 
@@ -154,11 +151,10 @@ fn parse_file(path: &Path) -> Vec<Entry> {
     let marker = br#""usage":{"#;
     let mut entries = Vec::new();
     for line in data.split(|&b| b == b'\n') {
-        if line.windows(marker.len()).any(|w| w == marker) {
-            if let Some(entry) = parse_line(line) {
+        if line.windows(marker.len()).any(|w| w == marker)
+            && let Some(entry) = parse_line(line) {
                 entries.push(entry);
             }
-        }
     }
     entries
 }
@@ -213,11 +209,10 @@ fn dedup(entries: Vec<Entry>) -> Vec<Entry> {
     let mut seen = HashSet::new();
     let mut out = Vec::with_capacity(entries.len());
     for entry in entries {
-        if let Some(id) = &entry.id {
-            if !seen.insert(id.clone()) {
+        if let Some(id) = &entry.id
+            && !seen.insert(id.clone()) {
                 continue;
             }
-        }
         out.push(entry);
     }
     out
@@ -303,10 +298,9 @@ fn aggregate(
     }
 
     tokens_by_day
-        .keys()
+        .into_iter()
         .rev()
-        .cloned()
-        .map(|day| {
+        .map(|(day, total_tokens)| {
             let total_cost = cost_by_day.get(&day).copied();
             let models = models_by_day
                 .get(&day)
@@ -329,12 +323,12 @@ fn aggregate(
                 })
                 .unwrap_or_default();
             DailyUsageRow {
-                date: day.clone(),
                 input_tokens: *input_by_day.get(&day).unwrap_or(&0),
                 output_tokens: *output_by_day.get(&day).unwrap_or(&0),
                 cache_creation_tokens: *cache_create_by_day.get(&day).unwrap_or(&0),
                 cache_read_tokens: *cache_read_by_day.get(&day).unwrap_or(&0),
-                total_tokens: *tokens_by_day.get(&day).unwrap_or(&0),
+                date: day,
+                total_tokens,
                 total_cost,
                 cost_usd: total_cost,
                 models,

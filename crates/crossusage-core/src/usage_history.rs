@@ -25,11 +25,10 @@ fn debounce_allow(instance_id: &str) -> bool {
     let mut guard = debounce_map();
     let map = guard.get_or_insert_with(HashMap::new);
     let now = Instant::now();
-    if let Some(prev) = map.get(instance_id) {
-        if now.duration_since(*prev) < DEBOUNCE_PER_INSTANCE {
+    if let Some(prev) = map.get(instance_id)
+        && now.duration_since(*prev) < DEBOUNCE_PER_INSTANCE {
             return false;
         }
-    }
     map.insert(instance_id.to_string(), now);
     true
 }
@@ -219,7 +218,7 @@ pub fn list_recent(app_data_dir: &Path, limit: u32) -> rusqlite::Result<Vec<Usag
     }
     let conn = Connection::open(&path)?;
     init_schema(&conn)?;
-    let lim = i64::from(limit).max(1).min(500);
+    let lim = i64::from(limit).clamp(1, 500);
     let mut stmt = conn.prepare_cached(
         "SELECT id, instance_id, captured_at_ms, display_name, plan, primary_percent,
                 input_tokens, output_tokens, cost, reset_time, quota_summary
@@ -307,7 +306,7 @@ pub fn insights_summary(app_data_dir: &Path, limit: u32) -> rusqlite::Result<His
             .unwrap_or(std::cmp::Ordering::Equal)
             .reverse()
     });
-    tightest.truncate(limit.max(1).min(20) as usize);
+    tightest.truncate(limit.clamp(1, 20) as usize);
     Ok(HistoryInsightsSummary {
         generated_at_ms,
         retention_days,

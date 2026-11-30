@@ -11,6 +11,7 @@ pub struct OsDiagnostics {
     pub kernel: Option<String>,
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn unquote_os_release_value(raw: &str) -> String {
     let t = raw.trim();
     if (t.starts_with('"') && t.ends_with('"')) || (t.starts_with('\'') && t.ends_with('\'')) {
@@ -196,14 +197,13 @@ fn normalize_os_info_version(raw: Option<&str>) -> String {
         return "Rolling Release".to_string();
     }
     let mut iter = s.split_terminator('.').fuse();
-    if let Some(major) = iter.next().and_then(|v| v.parse::<u64>().ok()) {
-        if let Some(minor) = iter.next().unwrap_or("0").parse::<u64>().ok() {
-            if let Some(patch) = iter.next().unwrap_or("0").parse::<u64>().ok() {
-                if iter.next().is_none() {
-                    return format!("{major}.{minor}.{patch}");
-                }
-            }
-        }
+    if let (Some(major), Ok(minor), Ok(patch), None) = (
+        iter.next().and_then(|v| v.parse::<u64>().ok()),
+        iter.next().unwrap_or("0").parse::<u64>(),
+        iter.next().unwrap_or("0").parse::<u64>(),
+        iter.next(),
+    ) {
+        return format!("{major}.{minor}.{patch}");
     }
     s.to_string()
 }

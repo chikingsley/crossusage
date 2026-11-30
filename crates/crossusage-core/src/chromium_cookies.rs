@@ -138,6 +138,7 @@ fn derive_key(password: &[u8], iterations: u32) -> DerivedKey {
 }
 
 fn safe_storage_passwords() -> Vec<String> {
+    #[cfg_attr(target_os = "windows", allow(unused_mut))]
     let mut out = Vec::new();
     #[cfg(target_os = "linux")]
     {
@@ -149,11 +150,10 @@ fn safe_storage_passwords() -> Vec<String> {
             "chrome-beta",
             "chrome-unstable",
         ] {
-            if let Ok(secret) = linux_libsecret_password(application) {
-                if !secret.is_empty() {
+            if let Ok(secret) = linux_libsecret_password(application)
+                && !secret.is_empty() {
                     out.push(secret);
                 }
-            }
         }
     }
     #[cfg(target_os = "macos")]
@@ -453,11 +453,10 @@ fn decrypt_cookie_value(
             return Err(last_err);
         }
     }
-    if let Ok(text) = std::str::from_utf8(encrypted) {
-        if !text.is_empty() {
+    if let Ok(text) = std::str::from_utf8(encrypted)
+        && !text.is_empty() {
             return Ok(text.to_string());
         }
-    }
     Err("unrecognized cookie encryption prefix".to_string())
 }
 
@@ -582,7 +581,7 @@ mod tests {
             picked.get("__Secure-1PSID").map(String::as_str),
             Some("profile-a-psid")
         );
-        assert!(picked.get("SAPISID").is_none());
+        assert!(!picked.contains_key("SAPISID"));
     }
 
     #[test]
