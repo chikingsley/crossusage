@@ -284,9 +284,10 @@ export function ModernShell({
           if (cancelled || platform === "macos") return
           const navH = navRef.current?.getBoundingClientRect().height ?? 44
           const contentH = dashboardContentRef.current?.scrollHeight ?? 0
-          const footerH = footerRef.current?.getBoundingClientRect().height ?? 38
+          const footerH = footerRef.current?.getBoundingClientRect().height ?? 34
           if (contentH <= 0) return
-          const desiredLogical = Math.ceil(navH + contentH + footerH + 22)
+          const extra = compact ? 14 : 22
+          const desiredLogical = Math.ceil(navH + contentH + footerH + extra)
           const monitor = await currentMonitor()
           const scale = monitor?.scaleFactor || window.devicePixelRatio || 1
           const maxLogical = monitor
@@ -294,8 +295,8 @@ export function ModernShell({
             : 820
           const win = getCurrentWindow()
           const inner = await win.innerSize()
-          const currentWidthLogical = Math.max(460, Math.round(inner.width / scale))
-          const targetHeightLogical = Math.max(380, Math.min(desiredLogical, maxLogical))
+          const currentWidthLogical = Math.max(360, Math.round(inner.width / scale))
+          const targetHeightLogical = Math.max(300, Math.min(desiredLogical, maxLogical))
           await win.setSize(new LogicalSize(currentWidthLogical, targetHeightLogical))
         } catch {
           // Ignore resize failures in headless/test environments
@@ -306,7 +307,7 @@ export function ModernShell({
       cancelled = true
       window.cancelAnimationFrame(raf)
     }
-  }, [screen, groups.length, dashboardLayoutSignature])
+  }, [screen, groups.length, dashboardLayoutSignature, compact])
 
   return (
     <div
@@ -316,12 +317,15 @@ export function ModernShell({
       <LiquidGlassFilter active={themeMode === "glass"} />
       <div
         ref={panelMotionRef}
-        className="app-panel-surface relative w-full overflow-hidden rounded-[18px] select-none flex flex-col min-h-[320px]"
+        className="app-panel-surface relative w-full overflow-hidden rounded-[18px] select-none flex flex-col min-h-[280px]"
         data-ui-layout="modern"
       >
         <nav
           ref={navRef}
-          className="flex gap-1 px-3 py-2 border-b border-border bg-card/70 dark:bg-card/60"
+          className={cn(
+            "flex gap-1 border-b border-border bg-card/70 dark:bg-card/60",
+            compact ? "px-2 py-1.5" : "px-3 py-2",
+          )}
           aria-label="Modern navigation"
         >
           {(
@@ -336,7 +340,7 @@ export function ModernShell({
               type="button"
               size="sm"
               variant={screen === id ? "default" : "ghost"}
-              className={cn("relative flex-1 motion-tab")}
+              className={cn("relative flex-1 motion-tab", compact && "h-7 text-xs px-2")}
               data-active={screen === id}
               onClick={() => {
                 if (id === "settings") setActiveView("settings")
@@ -349,18 +353,18 @@ export function ModernShell({
           ))}
         </nav>
 
-        <div className="relative flex min-h-0 flex-1 flex-col px-3 pt-2 pb-1.5">
+        <div className={cn("relative flex min-h-0 flex-1 flex-col", compact ? "px-2 pt-1.5 pb-1" : "px-3 pt-2 pb-1.5")}>
           <div
             className={cn(
               "min-h-0 flex-1 overflow-y-auto scrollbar-none",
-              compact ? "text-sm" : "text-base",
+              compact ? "text-xs" : "text-base",
             )}
           >
             {screen === "dashboard" ? (
               <div
                 ref={dashboardContentRef}
                 key="dashboard"
-                className="motion-view space-y-2.5 pb-2 motion-stagger"
+                className={cn("motion-view", compact ? "space-y-1.5 pb-1" : "space-y-2.5 pb-2")}
               >
                 <WidgetGroupedList
                   groups={groups}

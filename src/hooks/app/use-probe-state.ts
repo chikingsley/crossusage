@@ -1,9 +1,53 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { PluginOutput } from "@/lib/plugin-types"
+import type { MetricLine, PluginOutput } from "@/lib/plugin-types"
 import type { PluginState } from "@/hooks/app/types"
 
 type UseProbeStateArgs = {
   onProbeResult?: (output: PluginOutput) => void
+}
+
+function isRateLimitDegradedOutput(output: PluginOutput): boolean {
+  if (output.lines.some((line) => line.type === "progress")) return false
+  if (output.warning) return true
+  return output.lines.some(
+    (line) =>
+      line.type === "badge" &&
+      line.label === "Status" &&
+      /rate limit/i.test(line.text),
+  )
+}
+
+export function mergeDegradedProbeOutput(
+  existing: PluginOutput | null | undefined,
+  incoming: PluginOutput,
+): PluginOutput {
+  if (!existing) return incoming
+  const prevProgress = existing.lines.filter((line) => line.type === "progress")
+  if (prevProgress.length === 0 || !isRateLimitDegradedOutput(incoming)) {
+    return incoming
+  }
+
+  const seenLabels = new Set(prevProgress.map((line) => line.label))
+  const mergedLines: MetricLine[] = [...prevProgress]
+  for (const line of incoming.lines) {
+    if (
+      (line.type === "badge" && line.label === "Status" && /rate limit/i.test(line.text)) ||
+      line.label === "Note"
+    ) {
+      continue
+    }
+    if (!seenLabels.has(line.label)) {
+      seenLabels.add(line.label)
+      mergedLines.push(line)
+    }
+  }
+
+  return {
+    ...incoming,
+    plan: incoming.plan ?? existing.plan,
+    warning: undefined,
+    lines: mergedLines,
+  }
 }
 
 export function useProbeState({ onProbeResult }: UseProbeStateArgs) {
@@ -101,12 +145,16 @@ export function useProbeState({ onProbeResult }: UseProbeStateArgs) {
       }
 
       const now = Date.now()
+      let mergedOutput = output
       updatePluginStates((prev) => {
         const existing = prev[output.providerId]
+        mergedOutput = errorMessage
+          ? output
+          : mergeDegradedProbeOutput(existing?.data, output)
         return {
           ...prev,
           [output.providerId]: {
-            data: errorMessage ? (existing?.data ?? null) : output,
+            data: errorMessage ? (existing?.data ?? null) : mergedOutput,
             loading: false,
             error: errorMessage,
             lastManualRefreshAt: !errorMessage && isManual
@@ -117,7 +165,7 @@ export function useProbeState({ onProbeResult }: UseProbeStateArgs) {
         }
       })
 
-      onProbeResult?.(output)
+      onProbeResult?.(mergedOutput)
     },
     [getErrorMessage, onProbeResult, updatePluginStates]
   )

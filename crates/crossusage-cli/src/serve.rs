@@ -2,7 +2,7 @@
 //! Designed for private LAN/Tailscale use so desktop tray clients on other machines
 //! can mirror quotas from the host that holds active provider sessions.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, Context, Result};
 use chrono::Utc;
 use crossusage_core::plugin_engine::manifest::LoadedPlugin;
-use crossusage_core::plugin_engine::runtime::PluginOutput;
+use crossusage_core::plugin_engine::runtime::{MetricLine, PluginOutput};
 use serde::Serialize;
 use signal_hook::consts::signal::SIGINT;
 #[cfg(unix)]
@@ -25,6 +25,8 @@ use crate::batch_probe;
 
 const MIN_INTERVAL_SEC: u64 = 30;
 const REFRESH_THROTTLE_SEC: u64 = 30;
+const RATE_LIMIT_BACKOFF_SEC: u64 = 300;
+const CLAUDE_MIN_POLL_SEC: u64 = 300;
 const MAX_CONCURRENT_CONNECTIONS: usize = 16;
 const CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
 const ACCEPT_POLL_SLEEP: Duration = Duration::from_millis(50);
@@ -46,6 +48,8 @@ struct ServeCache {
     updated_at_ms: Option<i64>,
     last_refresh_started: Option<Instant>,
     refreshing: bool,
+    last_probed_at: BTreeMap<String, Instant>,
+    backoff_until: BTreeMap<String, Instant>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -176,30 +180,145 @@ fn register_stop_flag() -> Result<Arc<AtomicBool>> {
     Ok(stop)
 }
 
+fn metric_line_label(line: &MetricLine) -> &str {
+    match line {
+        MetricLine::Text { label, .. }
+        | MetricLine::Progress { label, .. }
+        | MetricLine::Badge { label, .. }
+        | MetricLine::BarChart { label, .. } => label.as_str(),
+    }
+}
+
+fn is_error_output(out: &PluginOutput) -> bool {
+    if out.lines.is_empty() {
+        return true;
+    }
+    if out.lines.len() == 1 {
+        return matches!(
+            &out.lines[0],
+            MetricLine::Badge { label, .. } | MetricLine::Text { label, .. } if label == "Error"
+        );
+    }
+    false
+}
+
+fn has_progress_lines(out: &PluginOutput) -> bool {
+    out.lines
+        .iter()
+        .any(|line| matches!(line, MetricLine::Progress { .. }))
+}
+
+fn is_rate_limited_degraded(out: &PluginOutput) -> bool {
+    if has_progress_lines(out) {
+        return false;
+    }
+    if out.warning.is_some() {
+        return true;
+    }
+    out.lines.iter().any(|line| {
+        matches!(
+            line,
+            MetricLine::Badge { label, text, .. }
+                if label == "Status" && text.to_ascii_lowercase().contains("rate limit")
+        )
+    })
+}
+
+fn merge_cache_output(existing: Option<&PluginOutput>, incoming: PluginOutput) -> PluginOutput {
+    let Some(prev) = existing else {
+        return incoming;
+    };
+    if is_error_output(&incoming) && !is_error_output(prev) {
+        return prev.clone();
+    }
+    if has_progress_lines(prev) && is_rate_limited_degraded(&incoming) {
+        let mut merged_lines = Vec::new();
+        let mut seen_labels = HashSet::new();
+        for line in &prev.lines {
+            if matches!(line, MetricLine::Progress { .. }) {
+                seen_labels.insert(metric_line_label(line).to_string());
+                merged_lines.push(line.clone());
+            }
+        }
+        for line in incoming.lines {
+            let label = metric_line_label(&line);
+            let is_transient_rate_badge = matches!(
+                &line,
+                MetricLine::Badge { label: l, text, .. }
+                    if l == "Status" && text.to_ascii_lowercase().contains("rate limit")
+            );
+            if is_transient_rate_badge || label == "Note" {
+                continue;
+            }
+            if seen_labels.insert(label.to_string()) {
+                merged_lines.push(line);
+            }
+        }
+        return PluginOutput {
+            provider_id: incoming.provider_id,
+            display_name: incoming.display_name,
+            plan: incoming.plan.or_else(|| prev.plan.clone()),
+            warning: None,
+            lines: merged_lines,
+            icon_url: if incoming.icon_url.trim().is_empty() {
+                prev.icon_url.clone()
+            } else {
+                incoming.icon_url
+            },
+        };
+    }
+    incoming
+}
+
+fn should_skip_probe(cache: &ServeCache, provider_id: &str, is_background: bool, now: Instant) -> bool {
+    if cache
+        .backoff_until
+        .get(provider_id)
+        .is_some_and(|&until| now < until && cache.outputs.contains_key(provider_id))
+    {
+        return true;
+    }
+    if is_background
+        && provider_id == "claude"
+        && cache.outputs.get(provider_id).is_some_and(has_progress_lines)
+        && cache.last_probed_at.get(provider_id).is_some_and(|&last| {
+            now.saturating_duration_since(last) < Duration::from_secs(CLAUDE_MIN_POLL_SEC)
+        })
+    {
+        return true;
+    }
+    false
+}
+
 fn refresh_plugins_into_cache(ctx: &ServerContext, filter_ids: Option<&[String]>) {
     let _refresh_lock = ctx
         .refresh_mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
 
-    {
+    let is_background = filter_ids.is_none();
+    let now = Instant::now();
+    let targets: Vec<&LoadedPlugin> = {
         let mut cache = ctx
             .cache
             .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         cache.refreshing = true;
-        cache.last_refresh_started = Some(Instant::now());
-    }
-    let _guard = RefreshingGuard { cache: &ctx.cache };
-
-    let targets: Vec<&LoadedPlugin> = match filter_ids {
-        Some(ids) if !ids.is_empty() => ctx
-            .selected_plugins
-            .iter()
-            .filter(|p| ids.iter().any(|id| id == &p.manifest.id))
-            .collect(),
-        _ => ctx.selected_plugins.iter().collect(),
+        cache.last_refresh_started = Some(now);
+        let candidates: Vec<&LoadedPlugin> = match filter_ids {
+            Some(ids) if !ids.is_empty() => ctx
+                .selected_plugins
+                .iter()
+                .filter(|p| ids.iter().any(|id| id == &p.manifest.id))
+                .collect(),
+            _ => ctx.selected_plugins.iter().collect(),
+        };
+        candidates
+            .into_iter()
+            .filter(|plugin| !should_skip_probe(&cache, &plugin.manifest.id, is_background, now))
+            .collect()
     };
+    let _guard = RefreshingGuard { cache: &ctx.cache };
 
     thread::scope(|scope| {
         for plugin in targets {
@@ -216,12 +335,25 @@ fn refresh_plugins_into_cache(ctx: &ServerContext, filter_ids: Option<&[String]>
                     &ctx.version,
                     Some(&ctx.stop_flag),
                 );
+                let rate_limited = is_rate_limited_degraded(&out);
+                let finished_at = Instant::now();
                 let now_ms = Utc::now().timestamp_millis();
+                let id = plugin.manifest.id.clone();
                 let mut cache = ctx
                     .cache
                     .write()
                     .unwrap_or_else(|poisoned| poisoned.into_inner());
-                cache.outputs.insert(plugin.manifest.id.clone(), out);
+                cache.last_probed_at.insert(id.clone(), finished_at);
+                if rate_limited {
+                    cache.backoff_until.insert(
+                        id.clone(),
+                        finished_at + Duration::from_secs(RATE_LIMIT_BACKOFF_SEC),
+                    );
+                } else {
+                    cache.backoff_until.remove(&id);
+                }
+                let merged = merge_cache_output(cache.outputs.get(&id), out);
+                cache.outputs.insert(id, merged);
                 cache.updated_at_ms = Some(now_ms);
             });
         }
@@ -583,6 +715,8 @@ mod tests {
                 updated_at_ms: Some(1_700_000_000_000),
                 last_refresh_started: None,
                 refreshing: false,
+                last_probed_at: BTreeMap::new(),
+                backoff_until: BTreeMap::new(),
             }),
             refresh_mutex: Mutex::new(()),
             stop_flag: Arc::new(AtomicBool::new(false)),
@@ -666,5 +800,135 @@ mod tests {
         let err = resolve_selected_plugins(&plugins, &["unknown".to_string()])
             .expect_err("unknown id should error");
         assert!(err.to_string().contains("Unknown plugin id"));
+    }
+
+    fn sample_progress_output(id: &str, used: f64) -> PluginOutput {
+        use crossusage_core::plugin_engine::runtime::ProgressFormat;
+        PluginOutput {
+            provider_id: id.to_string(),
+            display_name: "Claude".to_string(),
+            plan: Some("Max".to_string()),
+            warning: None,
+            lines: vec![
+                MetricLine::Progress {
+                    label: "Weekly".to_string(),
+                    used,
+                    limit: 100.0,
+                    format: ProgressFormat::Percent,
+                    resets_at: Some("2026-12-01T00:00:00Z".to_string()),
+                    period_duration_ms: Some(604_800_000),
+                    color: None,
+                    session_start_signal: None,
+                },
+                MetricLine::Progress {
+                    label: "Fable".to_string(),
+                    used: 100.0,
+                    limit: 100.0,
+                    format: ProgressFormat::Percent,
+                    resets_at: Some("2026-12-01T00:00:00Z".to_string()),
+                    period_duration_ms: Some(604_800_000),
+                    color: None,
+                    session_start_signal: None,
+                },
+                MetricLine::Text {
+                    label: "Today".to_string(),
+                    value: "$1.83".to_string(),
+                    color: None,
+                    subtitle: None,
+                    model_breakdown: None,
+                    status_dot: None,
+                    expiry_tooltip: None,
+                    reset_credit_expiries: None,
+                },
+            ],
+            icon_url: "svg-data".to_string(),
+        }
+    }
+
+    #[test]
+    fn merge_cache_output_preserves_good_cache_on_transient_error() {
+        let cached = sample_progress_output("claude", 54.0);
+        let err_output = PluginOutput {
+            provider_id: "claude".to_string(),
+            display_name: "Claude".to_string(),
+            plan: None,
+            warning: None,
+            lines: vec![MetricLine::Text {
+                label: "Error".to_string(),
+                value: "Probe timed out".to_string(),
+                color: None,
+                subtitle: None,
+                model_breakdown: None,
+                status_dot: None,
+                expiry_tooltip: None,
+                reset_credit_expiries: None,
+            }],
+            icon_url: String::new(),
+        };
+
+        let merged = merge_cache_output(Some(&cached), err_output);
+        assert_eq!(merged.lines.len(), 3);
+        assert!(has_progress_lines(&merged));
+    }
+
+    #[test]
+    fn merge_cache_output_preserves_progress_lines_when_rate_limited() {
+        let cached = sample_progress_output("claude", 54.0);
+        let rate_limited = PluginOutput {
+            provider_id: "claude".to_string(),
+            display_name: "Claude".to_string(),
+            plan: Some("Max 5x".to_string()),
+            warning: Some("Updates blocked by Anthropic — retry in ~now".to_string()),
+            lines: vec![
+                MetricLine::Badge {
+                    label: "Status".to_string(),
+                    text: "Rate limited, retry in ~now".to_string(),
+                    color: Some("#f59e0b".to_string()),
+                    subtitle: None,
+                },
+                MetricLine::Text {
+                    label: "Today".to_string(),
+                    value: "$2.10".to_string(),
+                    color: None,
+                    subtitle: None,
+                    model_breakdown: None,
+                    status_dot: None,
+                    expiry_tooltip: None,
+                    reset_credit_expiries: None,
+                },
+                MetricLine::Text {
+                    label: "Note".to_string(),
+                    value: "Live usage rate limited".to_string(),
+                    color: None,
+                    subtitle: None,
+                    model_breakdown: None,
+                    status_dot: None,
+                    expiry_tooltip: None,
+                    reset_credit_expiries: None,
+                },
+            ],
+            icon_url: String::new(),
+        };
+
+        let merged = merge_cache_output(Some(&cached), rate_limited);
+        assert!(merged.warning.is_none());
+        assert_eq!(merged.plan.as_deref(), Some("Max 5x"));
+        assert_eq!(merged.icon_url, "svg-data");
+        assert!(merged.lines.iter().any(|l| metric_line_label(l) == "Weekly"));
+        assert!(merged.lines.iter().any(|l| metric_line_label(l) == "Fable"));
+        assert!(merged.lines.iter().any(|l| metric_line_label(l) == "Today"));
+        assert!(!merged.lines.iter().any(|l| metric_line_label(l) == "Status"));
+        assert!(!merged.lines.iter().any(|l| metric_line_label(l) == "Note"));
+    }
+
+    #[test]
+    fn merge_cache_output_updates_when_fresh_progress_lines_arrive() {
+        let cached = sample_progress_output("claude", 54.0);
+        let fresh = sample_progress_output("claude", 62.0);
+        let merged = merge_cache_output(Some(&cached), fresh);
+        match &merged.lines[0] {
+            MetricLine::Progress { used, .. } => assert_eq!(*used, 62.0),
+            other => panic!("expected progress line, got {other:?}"),
+        }
     }
 }

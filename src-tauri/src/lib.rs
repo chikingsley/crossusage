@@ -938,14 +938,24 @@ async fn start_probe_batch(
                     queue.pop_front()
                 };
 
-                let (plugin, account_context, bid, use_remote) = match item {
+                let (plugin, account_context, bid, is_follow_up) = match item {
                     Some((plugin, account_context)) => {
-                        (plugin, account_context, queue_batch_id.clone(), true)
+                        (plugin, account_context, queue_batch_id.clone(), false)
                     }
                     None => match take_follow_up(None) {
-                        Some(pending) => (pending.plugin, pending.account, pending.batch_id, false),
+                        Some(pending) => (pending.plugin, pending.account, pending.batch_id, true),
                         None => break,
                     },
+                };
+
+                let follow_up_remote = if is_follow_up && worker_remote_cfg.is_enabled() {
+                    Some(remote_host::fetch_remote_probes(
+                        &worker_remote_cfg,
+                        std::slice::from_ref(&account_context.base_provider_id),
+                        false,
+                    ))
+                } else {
+                    None
                 };
 
                 let ctx = ProbeRunContext {
@@ -959,11 +969,12 @@ async fn start_probe_batch(
                     &bid,
                     plugin,
                     account_context,
-                    if use_remote {
-                        remote_batch.as_ref()
+                    if is_follow_up {
+                        follow_up_remote.as_ref()
                     } else {
-                        None
+                        remote_batch.as_ref()
                     },
+                    worker_remote_cfg.is_enabled().then_some(&worker_remote_cfg),
                 );
             }
 
@@ -1013,6 +1024,7 @@ fn run_and_emit_probe(
     plugin: plugin_engine::manifest::LoadedPlugin,
     account_context: provider_accounts::ProviderAccountContext,
     remote_batch: Option<&Result<HashMap<String, plugin_engine::runtime::PluginOutput>, String>>,
+    remote_cfg: Option<&remote_host::RemoteHostConfig>,
 ) {
     let plugin_id = account_context.instance_id.clone();
     let probe_display_name = format_probe_display_name(
@@ -1022,22 +1034,30 @@ fn run_and_emit_probe(
         &account_context.label,
     );
     let result = match remote_batch {
-        Some(Ok(map)) if map.contains_key(&account_context.base_provider_id) => {
-            let mut out = map[&account_context.base_provider_id].clone();
-            out.provider_id = plugin_id.clone();
-            out.display_name = probe_display_name.clone();
-            if out.icon_url.trim().is_empty() {
-                out.icon_url = plugin.icon_data_url.clone();
+        Some(Ok(map)) => match map.get(&account_context.base_provider_id) {
+            Some(cached) => {
+                let mut out = cached.clone();
+                out.provider_id = plugin_id.clone();
+                out.display_name = probe_display_name.clone();
+                if out.icon_url.trim().is_empty() {
+                    out.icon_url = plugin.icon_data_url.clone();
+                }
+                Ok(out)
             }
-            Ok(out)
-        }
+            None => Ok(plugin_engine::runtime::probe_fault_output(
+                &plugin,
+                &plugin_id,
+                &probe_display_name,
+                "Waiting for remote probe host data...".to_string(),
+            )),
+        },
         Some(Err(err)) => Ok(plugin_engine::runtime::probe_fault_output(
             &plugin,
             &plugin_id,
             &probe_display_name,
             format!("Remote probe host unreachable: {}", err),
         )),
-        _ => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        None => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             plugin_engine::runtime::run_probe_with_account(
                 &plugin,
                 ctx.data_dir,
@@ -1105,12 +1125,20 @@ fn run_and_emit_probe(
 
     // Run coalesced follow-up for this id (nested call continues the chain).
     if let Some(pending) = take_follow_up(Some(&plugin_id)) {
+        let follow_up_remote = remote_cfg.map(|cfg| {
+            remote_host::fetch_remote_probes(
+                cfg,
+                std::slice::from_ref(&pending.account.base_provider_id),
+                false,
+            )
+        });
         run_and_emit_probe(
             ctx,
             &pending.batch_id,
             pending.plugin,
             pending.account,
-            None,
+            follow_up_remote.as_ref(),
+            remote_cfg,
         );
     }
 }

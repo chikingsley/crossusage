@@ -67,4 +67,42 @@ describe("WidgetRow", () => {
     render(<WidgetRow data={meter({ used: 15, textValue: "15%", paceStatus: "ahead", isUseItOrLoseIt: true })} />)
     expect(screen.getByText("Use it or lose it")).toBeInTheDocument()
   })
+
+  it("inverts compact rows cleanly with inline reset label and omits sub-row when not burning fast", () => {
+    const { container } = render(
+      <WidgetRow
+        compact
+        data={meter({
+          used: 34,
+          textValue: "34%",
+          textSecondary: "Resets in 6d",
+          isBurningFast: false,
+          burningFastSummary: null,
+        })}
+      />,
+    )
+    const root = container.firstElementChild as HTMLElement
+    expect(root.children.length).toBe(2)
+    expect(screen.getByText("Resets in 6d")).toBeInTheDocument()
+    expect(screen.getByText("34%")).toBeInTheDocument()
+  })
+
+  it("still shows inline Burning fast summary below bar in compact mode", () => {
+    const { container } = render(
+      <WidgetRow
+        compact
+        data={meter({
+          used: 80,
+          textValue: "80%",
+          textSecondary: "Resets in 5d",
+          isBurningFast: true,
+          burningFastSummary: "Runs out Mon 7:20 PM (3d 23h early)",
+        })}
+      />,
+    )
+    const root = container.firstElementChild as HTMLElement
+    expect(root.children.length).toBe(3)
+    expect(screen.getByText("Resets in 5d")).toBeInTheDocument()
+    expect(screen.getByText("Runs out Mon 7:20 PM (3d 23h early)")).toBeInTheDocument()
+  })
 })

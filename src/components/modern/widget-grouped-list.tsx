@@ -60,27 +60,33 @@ export function WidgetGroupedList({ groups, compact, className, onRefreshPlugin,
   const burningFast = collectBurningFastMetrics(groups)
 
   return (
-    <div className={cn("space-y-2.5 motion-stagger", className)}>
+    <div className={cn(compact ? "space-y-1.5" : "space-y-2.5", className)}>
       {burningFast.length > 0 ? (
         <section
           aria-label="Burning Fast"
-          className="rounded-xl border border-red-500/40 bg-red-500/[0.06] dark:bg-red-500/[0.10] overflow-hidden motion-card shadow-xs dark:shadow-none"
+          className={cn(
+            "border border-red-500/40 bg-red-500/[0.06] dark:bg-red-500/[0.10] overflow-hidden motion-card shadow-xs dark:shadow-none",
+            compact ? "rounded-lg" : "rounded-xl",
+          )}
         >
           <header
             className={cn(
-              "flex items-center gap-2 px-3.5 border-b border-red-500/25 bg-red-500/[0.09] dark:bg-red-500/[0.14]",
-              compact ? "py-2" : "py-2.5",
+              "flex items-center border-b border-red-500/25 bg-red-500/[0.09] dark:bg-red-500/[0.14]",
+              compact ? "gap-1.5 px-2.5 py-1" : "gap-2 px-3.5 py-2.5",
             )}
           >
-            <Flame className="h-4 w-4 shrink-0 text-red-500 dark:text-red-400" aria-hidden />
-            <h3 className={cn("font-semibold truncate flex-1 text-foreground", compact ? "text-sm" : "text-base")}>
+            <Flame
+              className={cn("shrink-0 text-red-500 dark:text-red-400", compact ? "h-3.5 w-3.5" : "h-4 w-4")}
+              aria-hidden
+            />
+            <h3 className={cn("font-semibold truncate flex-1 text-foreground", compact ? "text-xs" : "text-base")}>
               Burning Fast
             </h3>
             <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-red-500/15 text-red-600 dark:text-red-300 tabular-nums shrink-0">
               {burningFast.length}
             </span>
           </header>
-          <div className={cn("px-3.5 divide-y divide-red-500/15", compact ? "py-1" : "py-1.5")}>
+          <div className={cn("divide-y divide-red-500/15", compact ? "px-2.5 py-0.5" : "px-3.5 py-1.5")}>
             {burningFast.map(({ group, metric }) => {
               const providerLabel = group.instanceLabel
                 ? `${group.name} (${group.instanceLabel})`
@@ -153,15 +159,18 @@ function ProviderCard({
 
   return (
     <section
-      className="rounded-xl border border-border bg-card overflow-hidden motion-card shadow-xs dark:shadow-none"
+      className={cn(
+        "border border-border bg-card overflow-hidden motion-card shadow-xs dark:shadow-none",
+        compact ? "rounded-lg" : "rounded-xl",
+      )}
       style={{
         ["--i" as string]: index,
       }}
     >
       <header
         className={cn(
-          "flex items-center gap-2.5 px-3.5 border-b border-border/80 bg-muted/40 dark:bg-white/[0.03]",
-          compact ? "py-2" : "py-2.5",
+          "flex items-center border-b border-border/80 bg-muted/40 dark:bg-white/[0.03]",
+          compact ? "gap-2 px-2.5 py-1" : "gap-2.5 px-3.5 py-2.5",
           onFocusProvider ? "cursor-pointer hover:bg-muted/60 dark:hover:bg-white/[0.06] transition-colors" : "",
         )}
         onClick={onFocusProvider ? () => onFocusProvider(group.pluginId) : undefined}
@@ -170,11 +179,11 @@ function ProviderCard({
           iconUrl={group.iconUrl}
           brandColor={group.brandColor}
           isDark={isDark}
-          sizePx={16}
+          sizePx={compact ? 14 : 16}
           className="rounded-xs"
         />
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
-          <h3 className={cn("font-semibold tracking-tight text-foreground truncate", compact ? "text-sm" : "text-base")}>
+          <h3 className={cn("font-semibold tracking-tight text-foreground truncate", compact ? "text-xs" : "text-base")}>
             {group.name}
           </h3>
           {group.instanceLabel ? (
@@ -184,7 +193,7 @@ function ProviderCard({
           ) : null}
         </div>
       </header>
-      <div className={cn("px-3.5", compact ? "py-1" : "py-1.5")}>
+      <div className={cn(compact ? "px-2.5 py-0.5" : "px-3.5 py-1.5")}>
         <div className="divide-y divide-border/60">
           {bounded.map((m) => (
             <WidgetRow key={m.metricId} data={m} compact={compact} onRefreshPlugin={onRefreshPlugin} />

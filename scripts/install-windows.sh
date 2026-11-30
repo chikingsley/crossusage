@@ -40,10 +40,13 @@ if (-not (Test-Path $exe)) {
 $ver = (Get-Item $exe).VersionInfo.ProductVersion
 Write-Output ("Installed: " + $exe + " (version " + $ver + ")")
 $taskName = "CrossUsageLaunch"
-schtasks /create /tn $taskName /tr ("\`"" + $exe + "\`"") /sc once /st 00:00 /f /rl limited | Out-Null
-schtasks /run /tn $taskName | Out-Null
-Start-Sleep -Seconds 2
-schtasks /delete /tn $taskName /f 2>$null | Out-Null
+$action = New-ScheduledTaskAction -Execute $exe
+$principal = New-ScheduledTaskPrincipal -UserId ($env:USERDOMAIN + "\\" + $env:USERNAME) -LogonType Interactive -RunLevel Limited
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 0)
+Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Settings $settings -Force | Out-Null
+Start-ScheduledTask -TaskName $taskName
+Start-Sleep -Seconds 3
+Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
 $proc = Get-Process crossusage -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($proc) {
   Write-Output ("Running: pid=" + $proc.Id + " session=" + $proc.SessionId + " path=" + $proc.Path)

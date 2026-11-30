@@ -115,7 +115,7 @@ export function PanelFooter({
 
   return (
     <>
-      <div className="flex justify-between items-center h-8 pt-1.5 border-t">
+      <div className="flex justify-between items-center h-7 pt-1 border-t">
         <VersionDisplay
           version={version}
           updateStatus={updateStatus}
@@ -131,13 +131,13 @@ export function PanelFooter({
               fireMotionShock()
               onRefreshAll()
             }}
-            className="text-xs text-muted-foreground tabular-nums hover:text-foreground transition-colors cursor-pointer motion-tick"
+            className="text-[11px] text-muted-foreground tabular-nums hover:text-foreground transition-colors cursor-pointer motion-tick"
             title="Refresh now"
           >
             {countdownLabel}
           </button>
         ) : (
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="text-[11px] text-muted-foreground tabular-nums">
             {countdownLabel}
           </span>
         )}

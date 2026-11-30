@@ -167,7 +167,7 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
       <div
         className={cn(
           "flex items-baseline justify-between gap-2",
-          compact ? "py-1 text-xs" : "py-1.5 text-sm",
+          compact ? "py-0.5 text-xs" : "py-1.5 text-sm",
           className,
         )}
       >
@@ -198,9 +198,14 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
           ? "translateX(-100%)"
           : "translateX(-50%)"
 
+  const hasBurningFastSummary = Boolean(data.isBurningFast && data.burningFastSummary)
+  const showSubRow = compact
+    ? hasBurningFastSummary
+    : hasBurningFastSummary || Boolean(data.textSecondary)
+
   return (
-    <div className={cn(compact ? "py-1.5" : "py-2", className)}>
-      <div className={cn("flex items-center gap-2 mb-1.5", compact ? "text-xs" : "text-sm")}>
+    <div className={cn(compact ? "py-1" : "py-2", className)}>
+      <div className={cn("flex items-center gap-2", compact ? "mb-1 text-xs" : "mb-1.5 text-sm")}>
         <span className="font-medium text-foreground truncate flex-1">{data.label}</span>
         {data.isBurningFast && !data.isLimitReached ? (
           <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-red-500/15 text-red-600 dark:text-red-300 border border-red-500/30 shrink-0">
@@ -209,6 +214,11 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
         ) : data.isUseItOrLoseIt ? (
           <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-blue-500/12 text-blue-600 dark:text-blue-300 border border-blue-500/30 shrink-0">
             Use it or lose it
+          </span>
+        ) : null}
+        {compact && data.textSecondary ? (
+          <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
+            {data.textSecondary}
           </span>
         ) : null}
         <span className="font-semibold text-foreground tabular-nums shrink-0">
@@ -235,7 +245,7 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
           />
         ) : null}
       </div>
-      {(data.isBurningFast && data.burningFastSummary) || data.textSecondary ? (
+      {showSubRow ? (
         <div
           className={cn(
             "flex items-baseline justify-between gap-3 mt-1",
@@ -245,15 +255,15 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
           <span
             className={cn(
               "min-w-0 truncate tabular-nums",
-              data.isBurningFast && data.burningFastSummary
+              hasBurningFastSummary
                 ? "font-medium text-red-600 dark:text-red-400"
                 : "text-muted-foreground",
             )}
             title={data.paceComparisonText ?? data.burningFastSummary ?? undefined}
           >
-            {data.isBurningFast && data.burningFastSummary ? data.burningFastSummary : ""}
+            {hasBurningFastSummary ? data.burningFastSummary : ""}
           </span>
-          {data.textSecondary ? (
+          {!compact && data.textSecondary ? (
             <span className="text-muted-foreground tabular-nums shrink-0 text-right">
               {data.textSecondary}
             </span>
