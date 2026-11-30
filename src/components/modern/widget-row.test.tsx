@@ -24,11 +24,12 @@ function meter(over: Partial<WidgetData> = {}): WidgetData {
 }
 
 describe("WidgetRow", () => {
-  it("keeps Modern meters static (no bar sheen or sparks)", () => {
+  it("keeps Modern meters static (no bar sheen, sparks, or pulsing dots)", () => {
     const { container } = render(<WidgetRow data={meter()} />)
     expect(container.querySelector(".motion-bar-fill")).toBeNull()
     expect(container.querySelector(".motion-sparks")).toBeNull()
     expect(container.querySelector(".motion-bar-hot")).toBeNull()
+    expect(container.querySelector(".motion-dot")).toBeNull()
   })
 
   it("renders even-pace marker and inline Burning fast summary", () => {

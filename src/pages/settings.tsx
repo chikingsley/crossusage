@@ -1695,7 +1695,7 @@ export function SettingsPage({
   };
 
   return (
-    <div className="space-y-2 pb-2 [&_section]:rounded-xl [&_section]:border [&_section]:border-border/50 [&_section]:bg-card/30 [&_section]:px-3 [&_section]:py-2.5 [&_h3]:text-sm [&_h3]:font-semibold [&_section>p.text-sm]:text-xs [&_section>p.text-sm]:text-muted-foreground [&_section>p.text-sm]:mb-2">
+    <div className="space-y-2.5 pb-2 [&_section]:rounded-xl [&_section]:border [&_section]:border-border [&_section]:bg-card [&_section]:px-3.5 [&_section]:py-3 [&_h3]:text-sm [&_h3]:font-semibold [&_section>p.text-sm]:text-xs [&_section>p.text-sm]:text-muted-foreground [&_section>p.text-sm]:mb-2">
       {devMockSaveNotice ? (
         <div
           className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-950 dark:text-amber-100"

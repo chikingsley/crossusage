@@ -6,6 +6,8 @@ import type { WidgetData } from "@/lib/widget-data"
 import { meterFraction } from "@/lib/widget-data"
 import type { PaceStatus } from "@/lib/pace-status"
 import { getPaceStatusText } from "@/lib/pace-tooltip"
+import { useDarkMode } from "@/hooks/use-dark-mode"
+import { getRelativeLuminance } from "@/lib/color"
 import { formatMoney } from "@/lib/locale-format"
 import { cn } from "@/lib/utils"
 import { MotionNumber } from "@/components/motion-number"
@@ -37,17 +39,23 @@ type WidgetRowProps = {
   onRefreshPlugin?: (pluginId: string) => void
 }
 
-function PaceDot({ data }: { data: WidgetData }) {
+function resolveReadableColor(color: string | undefined, isDark: boolean): string | undefined {
+  if (!color) return undefined
+  if (isDark && getRelativeLuminance(color) < 0.15) return undefined
+  return color
+}
+
+function PaceDot({ data, isDark }: { data: WidgetData; isDark: boolean }) {
   if (!data.bounded || !data.paceStatus) return null
   const status = data.paceStatus
-  const dotColor = data.color
+  const dotColor = resolveReadableColor(data.color, isDark)
   return (
     <Tooltip>
       <TooltipTrigger
         render={(props) => (
           <span
             {...props}
-            className={cn("inline-block w-1.5 h-1.5 rounded-full shrink-0 motion-dot", !dotColor && PACE_DOT[status])}
+            className={cn("inline-block w-2 h-2 rounded-full shrink-0", !dotColor && PACE_DOT[status])}
             style={dotColor ? { backgroundColor: dotColor } : undefined}
             aria-label={data.isLimitReached ? "Limit reached" : getPaceStatusText(status)}
           />
@@ -173,6 +181,8 @@ function TextValue({ data, compact, onRefreshPlugin }: WidgetRowProps) {
 }
 
 export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetRowProps) {
+  const isDark = useDarkMode()
+
   if (data.kind === "barChart" && data.barChartPoints?.length) {
     return (
       <div className={cn(compact ? "py-1" : "py-1.5", className)}>
@@ -190,7 +200,7 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
       <div
         className={cn(
           "flex items-baseline justify-between gap-2",
-          compact ? "py-0.5 text-xs" : "py-1 text-sm",
+          compact ? "py-1 text-xs" : "py-1.5 text-sm",
           className,
         )}
       >
@@ -206,7 +216,7 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
     data.paceStatus && !data.isLimitReached
       ? PACE_FILL[data.paceStatus]
       : "bg-primary"
-  const fillColor = data.color
+  const fillColor = resolveReadableColor(data.color, isDark)
   const clampedMarker =
     typeof data.paceMarkerPercent === "number" && Number.isFinite(data.paceMarkerPercent)
       ? Math.min(100, Math.max(0, data.paceMarkerPercent))
@@ -223,23 +233,23 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
 
   return (
     <div className={cn(compact ? "py-1.5" : "py-2", className)}>
-      <div className={cn("flex items-center gap-1.5 mb-1", compact ? "text-xs" : "text-sm")}>
-        <PaceDot data={data} />
-        <span className="font-medium truncate flex-1">{data.label}</span>
+      <div className={cn("flex items-center gap-2 mb-1.5", compact ? "text-xs" : "text-sm")}>
+        <PaceDot data={data} isDark={isDark} />
+        <span className="font-medium text-foreground truncate flex-1">{data.label}</span>
         {data.isBurningFast && !data.isLimitReached ? (
-          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-red-500/12 text-red-600 dark:text-red-400 border border-red-500/25 shrink-0">
+          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-red-500/15 text-red-600 dark:text-red-300 border border-red-500/30 shrink-0">
             Burning fast
           </span>
         ) : data.isUseItOrLoseIt ? (
-          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25 shrink-0">
+          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-blue-500/12 text-blue-600 dark:text-blue-300 border border-blue-500/30 shrink-0">
             Use it or lose it
           </span>
         ) : null}
-        <span className="tabular-nums shrink-0">
+        <span className="font-semibold text-foreground tabular-nums shrink-0">
           {data.textValue ? <MotionNumber value={data.textValue} className="motion-number" /> : null}
         </span>
       </div>
-      <div className={cn("relative rounded-full bg-muted overflow-hidden", compact ? "h-1" : "h-1.5")}>
+      <div className={cn("relative rounded-full bg-muted dark:bg-white/[0.10] overflow-hidden", compact ? "h-1.5" : "h-2")}>
         <div
           className={cn("h-full rounded-full", !fillColor && fillClass)}
           style={{

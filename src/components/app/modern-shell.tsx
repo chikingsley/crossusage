@@ -321,7 +321,7 @@ export function ModernShell({
       >
         <nav
           ref={navRef}
-          className="flex gap-1 px-3 pt-2 pb-1 border-b border-border/50"
+          className="flex gap-1 px-3 py-2 border-b border-border bg-card/70 dark:bg-card/60"
           aria-label="Modern navigation"
         >
           {(
@@ -360,7 +360,7 @@ export function ModernShell({
               <div
                 ref={dashboardContentRef}
                 key="dashboard"
-                className="motion-view space-y-2 pb-2 motion-stagger"
+                className="motion-view space-y-2.5 pb-2 motion-stagger"
               >
                 <WidgetGroupedList
                   groups={groups}

@@ -1,5 +1,5 @@
-## CrossUsage 1.6.6
+## CrossUsage 1.6.7
 
-- Removed Classic view and the version-triggered onboarding wizard so Modern view is used everywhere and settings persist across updates.
-- Added a startup UTF-8 BOM sanitizer for `settings.json` so external editors or scripts writing BOM headers cannot trigger settings resets.
-- Preserved tray navigation and Escape-to-hide behavior directly in Modern view.
+- Fixed dark-mode card contrast ("black on black") with two-tier canvas/card surfaces, crisp hairline borders, readable secondary text, and monochrome SVG logo tinting via `ProviderIcon`.
+- Removed pulsing status dot animations (`motion-dot`) and guarded dark brand colors so progress bars and dots stay legible on dark cards.
+- Refined spacing and contrast across Dashboard, Customize, and Settings cards.

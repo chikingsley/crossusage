@@ -96,7 +96,7 @@ function SortableMetricRow({
         transition,
       }}
       className={cn(
-        "flex items-center gap-2 px-3 bg-card/40",
+        "flex items-center gap-2 px-3 bg-card",
         compact ? "py-1.5 text-xs" : "py-2 text-sm",
         isDragging && "opacity-60 ring-1 ring-border rounded-md",
       )}
@@ -159,10 +159,10 @@ function SortableProviderBlock({
   )
 
   return (
-    <section className="rounded-lg border bg-card/60 overflow-hidden">
+    <section className="rounded-xl border border-border bg-card overflow-hidden shadow-xs dark:shadow-none">
       <div
         className={cn(
-          "flex items-center gap-2 px-3 py-2 border-b border-border/60 bg-muted/30",
+          "flex items-center gap-2 px-3 py-2 border-b border-border/80 bg-muted/40 dark:bg-white/[0.03]",
           compact ? "text-sm" : "text-base",
         )}
       >
