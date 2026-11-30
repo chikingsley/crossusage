@@ -30,7 +30,7 @@ export function useTranslatedSettingsOptions() {
     () => ({
       autoUpdateOptions: AUTO_UPDATE_OPTIONS.map((o) => ({
         value: o.value,
-        label: t(`settings.options.autoUpdate.${o.value}`),
+        label: t(`settings.options.autoUpdate.${o.value}`, { defaultValue: o.label }),
       })),
       displayModeOptions: DISPLAY_MODE_OPTIONS.map((o) => ({
         value: o.value as DisplayMode,

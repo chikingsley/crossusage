@@ -45,9 +45,38 @@ export function buildMetricDescriptors(
     const meta = getProviderInstanceMeta(instanceId, pluginSettings, pluginsMeta)
     if (!meta) continue
 
+    const manifestByLabel = new Map<string, ManifestLine>()
+    if (meta.lines?.length) {
+      for (const manifest of meta.lines) {
+        manifestByLabel.set(manifest.label, manifest)
+      }
+    }
+
+    const liveLines = pluginStates?.[instanceId]?.data?.lines ?? []
+    if (liveLines.length > 0) {
+      for (const line of liveLines) {
+        const id = metricId(instanceId, line.label)
+        if (known.has(id)) continue
+        known.add(id)
+        const matchingManifest = manifestByLabel.get(line.label)
+        const manifest = matchingManifest ?? manifestFromLine(line)
+        out.push({
+          id,
+          pluginId: instanceId,
+          lineLabel: line.label,
+          manifest,
+          displayName: meta.name,
+          bounded: isBoundedManifestLine(manifest),
+          runtimeOnly: matchingManifest ? undefined : true,
+        })
+      }
+      continue
+    }
+
     if (meta.lines?.length) {
       for (const manifest of meta.lines) {
         const id = metricId(instanceId, manifest.label)
+        if (known.has(id)) continue
         known.add(id)
         out.push({
           id,
@@ -58,23 +87,6 @@ export function buildMetricDescriptors(
           bounded: isBoundedManifestLine(manifest),
         })
       }
-    }
-
-    const liveLines = pluginStates?.[instanceId]?.data?.lines ?? []
-    for (const line of liveLines) {
-      const id = metricId(instanceId, line.label)
-      if (known.has(id)) continue
-      known.add(id)
-      const manifest = manifestFromLine(line)
-      out.push({
-        id,
-        pluginId: instanceId,
-        lineLabel: line.label,
-        manifest,
-        displayName: meta.name,
-        bounded: line.type === "progress",
-        runtimeOnly: true,
-      })
     }
   }
   return out

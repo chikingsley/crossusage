@@ -32,6 +32,43 @@ describe("buildProviderWidgetGroups", () => {
     expect(groups[0]?.metrics).toHaveLength(1)
   })
 
+  it("omits placeholder rows for missing metrics when live metrics exist for the provider", () => {
+    const liveWeeklyId = metricId("codex", "Weekly")
+    const deadSparkId = metricId("codex", "Spark Weekly")
+    const codexMeta: PluginMeta = {
+      id: "codex",
+      name: "Codex",
+      iconUrl: "",
+      lines: [],
+      primaryCandidates: [],
+    }
+    const weeklyMetric: WidgetData = {
+      metricId: liveWeeklyId,
+      label: "Weekly",
+      displayName: "Codex",
+      kind: "progress",
+      bounded: true,
+      used: 100,
+      limit: 100,
+      resetsAt: null,
+      periodDurationMs: null,
+      textValue: "100%",
+      textSecondary: null,
+      paceStatus: null,
+      paceDetail: null,
+    }
+    const groups = buildProviderWidgetGroups({
+      placedMetricIds: [liveWeeklyId, deadSparkId],
+      providerOrder: ["codex"],
+      metricOrderByProvider: {},
+      widgetDataById: new Map([[liveWeeklyId, weeklyMetric]]),
+      getMeta: (id) => (id === "codex" ? codexMeta : undefined),
+    })
+
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.metrics.map((m) => m.label)).toEqual(["Weekly"])
+  })
+
   it("collects and sorts Burning Fast metrics by earliest exhaustion", () => {
     const makeMetric = (id: string, label: string, isBurningFast: boolean, projectedExhaustAtMs: number | null, isLimitReached = false): WidgetData => ({
       metricId: id,

@@ -35,7 +35,10 @@ export function minimumElapsedMs(periodDurationMs: number): number {
  */
 export function burningFastMinimumElapsedMs(periodDurationMs: number): number {
   if (!Number.isFinite(periodDurationMs) || periodDurationMs <= 0) return 15 * 60_000
-  return Math.max(15 * 60_000, periodDurationMs * 0.03)
+  if (periodDurationMs > ONE_DAY_MS) {
+    return Math.max(ONE_DAY_MS, periodDurationMs * 0.15)
+  }
+  return Math.max(15 * 60_000, periodDurationMs * 0.05)
 }
 
 /**
@@ -213,6 +216,7 @@ export function calculatePaceForecast(
   const isBurningFast =
     pace.status === "behind" &&
     used < limit &&
+    used / limit >= 0.2 &&
     elapsedMs >= burningFastMinimumElapsedMs(periodDurationMs) &&
     projectedExhaustAtMs !== null
 

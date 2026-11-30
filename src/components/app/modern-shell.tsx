@@ -5,21 +5,16 @@ import { LiquidGlassFilter } from "@/components/liquid-glass-filter"
 import { OnboardingWizard } from "@/components/onboarding-wizard"
 import { PanelFooter } from "@/components/panel-footer"
 import { CustomizeView } from "@/components/modern/customize-view"
-import { TotalSpendCard } from "@/components/modern/total-spend-card"
 import {
   WidgetGroupedList,
   buildProviderWidgetGroups,
 } from "@/components/modern/widget-grouped-list"
-import { UsageInsightsBanner } from "@/components/usage-insights-banner"
 import { AppContent, type AppContentActionProps } from "@/components/app/app-content"
 import { Button } from "@/components/ui/button"
 import type { DisplayPluginState } from "@/hooks/app/use-app-plugin-views"
 import type { SettingsPluginState } from "@/hooks/app/use-settings-plugin-list"
 import { useAppVersion } from "@/hooks/app/use-app-version"
 import { useTrayRestartBridge } from "@/hooks/app/use-tray-restart-bridge"
-import { useWeeklyRollup } from "@/hooks/use-weekly-rollup"
-import { useHistoryInsights } from "@/hooks/use-history-insights"
-import { usePersistUsageHistory } from "@/hooks/use-persist-usage-history"
 import { useNowTicker } from "@/hooks/use-now-ticker"
 import type { UpdateStatus } from "@/hooks/use-app-update"
 import { buildMetricDescriptors, findMetricLine } from "@/lib/metric-registry"
@@ -32,7 +27,6 @@ import {
 } from "@/lib/modern-layout"
 import { savePluginSettings } from "@/lib/settings"
 import { resolveWidgetData } from "@/lib/widget-data"
-import { buildUsageInsights } from "@/lib/usage-insights"
 import { getProviderInstanceMeta } from "@/lib/settings"
 import { cn } from "@/lib/utils"
 import { useAppPluginStore } from "@/stores/app-plugin-store"
@@ -40,12 +34,9 @@ import { useAppPreferencesStore } from "@/stores/app-preferences-store"
 import { useAppUiStore } from "@/stores/app-ui-store"
 import { useModernLayoutStore } from "@/stores/modern-layout-store"
 import type { UILayout } from "@/lib/settings"
-import { useProductPollsBadge } from "@/hooks/app/use-product-polls"
-import { useProductPollsStore } from "@/stores/product-polls-store"
-import { PollsPage } from "@/pages/polls"
 import { useMotionPointer } from "@/hooks/app/use-motion-pointer"
 
-type ModernScreen = "dashboard" | "customize" | "polls" | "settings"
+type ModernScreen = "dashboard" | "customize" | "settings"
 
 type ModernShellProps = {
   onRefreshAll: () => void
@@ -74,17 +65,14 @@ export function ModernShell({
   showOnboardingWizard,
   onOnboardingComplete,
   onOnboardingSkip,
-  preferWeeklyLimit,
+  preferWeeklyLimit: _preferWeeklyLimit,
 }: ModernShellProps) {
   const { t } = useTranslation()
   const [screen, setScreen] = useState<ModernScreen>("dashboard")
   const appVersion = useAppVersion()
-  const pollsBadge = useProductPollsBadge(appVersion)
-  const bumpPollsVisit = useProductPollsStore((s) => s.bumpPollsVisit)
-  const pollsVisitNonce = useProductPollsStore((s) => s.pollsVisitNonce)
   useTrayRestartBridge(updateStatus, onUpdateInstall)
 
-  const { themeMode, displayMode, resetTimerDisplayMode, timeFormatMode, modernDensity, displayCurrency, exchangeRatesRevision, showTotalSpend, reduceAnimations } =
+  const { themeMode, displayMode, resetTimerDisplayMode, timeFormatMode, modernDensity, displayCurrency, exchangeRatesRevision, reduceAnimations } =
     useAppPreferencesStore(
     useShallow((s) => ({
       themeMode: s.themeMode,
@@ -94,7 +82,6 @@ export function ModernShell({
       modernDensity: s.modernDensity,
       displayCurrency: s.displayCurrency,
       exchangeRatesRevision: s.exchangeRatesRevision,
-      showTotalSpend: s.showTotalSpend,
       reduceAnimations: s.reduceAnimations,
     })),
   )
@@ -128,16 +115,6 @@ export function ModernShell({
 
   const compact = modernDensity === "compact"
   const nowMs = useNowTicker()
-  const persistEnabled = usePersistUsageHistory()
-  const { dailyRows, rollup, rollup30, scheduleReload: scheduleRollupReload } = useWeeklyRollup(persistEnabled)
-  const { summary: historyInsights, scheduleReload: scheduleHistoryInsightsReload } =
-    useHistoryInsights(persistEnabled)
-
-  const probeStamp = displayPlugins.map((p) => p.lastUpdatedAt ?? 0).join(",")
-  useEffect(() => {
-    scheduleRollupReload()
-    scheduleHistoryInsightsReload()
-  }, [probeStamp, scheduleRollupReload, scheduleHistoryInsightsReload])
 
   const setActiveView = useAppUiStore((s) => s.setActiveView)
 
@@ -234,34 +211,6 @@ export function ModernShell({
     ],
   )
 
-  const spendProviders = useMemo(
-    () =>
-      displayPlugins.map((p) => ({
-        id: p.meta.id,
-        displayName: p.meta.name,
-        brandColor: p.meta.brandColor,
-      })),
-    [displayPlugins],
-  )
-
-  const spendOutputs = useMemo(() => {
-    const map = new Map<string, import("@/lib/plugin-types").PluginOutput | null>()
-    for (const p of displayPlugins) {
-      map.set(p.meta.id, p.data)
-    }
-    return map
-  }, [displayPlugins])
-
-  const insights = useMemo(
-    () =>
-      buildUsageInsights({
-        plugins: displayPlugins,
-        pluginSettings,
-        preferWeeklyLimit,
-        nowMs,
-      }),
-    [displayPlugins, pluginSettings, preferWeeklyLimit, nowMs],
-  )
   const panelMotionRef = useMotionPointer(!reduceAnimations)
 
   return (
@@ -283,7 +232,6 @@ export function ModernShell({
             [
               ["dashboard", t("modern.dashboard")],
               ["customize", t("modern.customize")],
-              ["polls", t("modern.polls")],
               ["settings", t("modern.settings")],
             ] as const
           ).map(([id, label]) => (
@@ -296,24 +244,11 @@ export function ModernShell({
               data-active={screen === id}
               onClick={() => {
                 if (id === "settings") setActiveView("settings")
-                else if (id === "polls") {
-                  bumpPollsVisit()
-                  setActiveView("polls")
-                } else setActiveView("home")
+                else setActiveView("home")
                 setScreen(id)
               }}
             >
               {label}
-              {id === "polls" && pollsBadge ? (
-                <span
-                  className={
-                    screen === id
-                      ? "absolute top-1 right-1 size-1.5 rounded-full bg-primary-foreground motion-ping"
-                      : "absolute top-1 right-1 size-1.5 rounded-full bg-primary motion-ping"
-                  }
-                  aria-hidden
-                />
-              ) : null}
             </Button>
           ))}
         </nav>
@@ -334,23 +269,6 @@ export function ModernShell({
           >
             {screen === "dashboard" ? (
               <div key="dashboard" className="motion-view space-y-2 pb-2 motion-stagger">
-                <UsageInsightsBanner
-                  insights={insights}
-                  historyTightest={historyInsights?.tightest}
-                  rollup={rollup}
-                  rollup30={rollup30}
-                  dailyRows={dailyRows}
-                  persistEnabled={persistEnabled}
-                  nowMs={nowMs}
-                  onSelectProvider={setActiveView}
-                />
-                {showTotalSpend ? (
-                  <TotalSpendCard
-                    providers={spendProviders}
-                    outputs={spendOutputs}
-                    compact={compact}
-                  />
-                ) : null}
                 <WidgetGroupedList
                   groups={groups}
                   compact={compact}
@@ -385,12 +303,6 @@ export function ModernShell({
                 onMetricReorder={layout.setMetricOrder}
                 compact={compact}
               />
-              </div>
-            ) : null}
-
-            {screen === "polls" ? (
-              <div key={`polls-${pollsVisitNonce}`} className="motion-view">
-                <PollsPage />
               </div>
             ) : null}
 

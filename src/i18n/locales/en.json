@@ -188,6 +188,8 @@
     },
     "options": {
       "autoUpdate": {
+        "1": "1 min",
+        "2": "2 min",
         "5": "5 min",
         "15": "15 min",
         "30": "30 min",

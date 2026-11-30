@@ -1,6 +1,8 @@
-## CrossUsage 1.6.2
+## CrossUsage 1.6.3
 
-- Added **Burning Fast** priority view, even-pace progress markers, exact projected run-out timestamps, current vs. target pace comparison, and **Use It or Lose It** alerts.
-- Ported OpenUsage `0.7.16` to `0.8.1` provider updates (`antigravity-cli` / `antigravity` Argon Weekly + Linux OAuth fallback, `claude` retry/plan fixes, `gemini-4-argon` pricing).
-- Added `crossusage-cli serve` HTTP cache server and desktop **Remote Probe Host** settings so Windows clients can mirror quotas over Tailscale/LAN from a host running active CLI sessions.
-- Switched Windows updater feed and signed NSIS release pipeline to `chikingsley/crossusage`.
+- Removed fake rounded corners on Windows/Linux native windows for flush edge-to-edge rendering.
+- Fixed redundant base-account display names (`Codex (codex)`, `Antigravity CLI (antigravity-cli)`).
+- Cleaned up Modern UI by removing Polls tab/background polling, cluttered top Insights banner, and Cost/Total Spend card.
+- Filtered dead manifest-only metrics once live provider responses arrive and omitted blank placeholder rows.
+- Tightened early multi-day **Burning Fast** warm-up guard (min 24h / 15% elapsed and at least 20% used) so fresh Monday weekly windows do not trigger premature warnings.
+- Parallelized `crossusage-cli serve` refreshes and added `1 min` and `2 min` auto-update interval options.

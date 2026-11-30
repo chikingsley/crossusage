@@ -235,11 +235,16 @@ export function buildProviderWidgetGroups(args: {
       const orderIds =
         metricOrderByProvider[pluginId] ??
         placedMetricIds.filter((id) => id.startsWith(metricIdPrefix(pluginId)))
+      const hasAnyLiveMetric = orderIds.some(
+        (id) => placedSet.has(id) && widgetDataById.has(id),
+      )
       const metrics: WidgetData[] = []
       for (const id of orderIds) {
         if (!placedSet.has(id)) continue
+        const resolved = widgetDataById.get(id)
+        if (!resolved && hasAnyLiveMetric) continue
         const data =
-          widgetDataById.get(id) ??
+          resolved ??
           placeholderWidgetData({
             metricId: id,
             label: descriptorLabel(id),

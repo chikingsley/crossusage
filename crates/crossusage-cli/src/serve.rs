@@ -201,24 +201,31 @@ fn refresh_plugins_into_cache(ctx: &ServerContext, filter_ids: Option<&[String]>
         _ => ctx.selected_plugins.iter().collect(),
     };
 
-    for plugin in targets {
-        if ctx.stop_flag.load(Ordering::Acquire) {
-            break;
+    thread::scope(|scope| {
+        for plugin in targets {
+            if ctx.stop_flag.load(Ordering::Acquire) {
+                break;
+            }
+            scope.spawn(move || {
+                if ctx.stop_flag.load(Ordering::Acquire) {
+                    return;
+                }
+                let out = batch_probe::run_probe_with_timeout(
+                    plugin,
+                    &ctx.app_data,
+                    &ctx.version,
+                    Some(&ctx.stop_flag),
+                );
+                let now_ms = Utc::now().timestamp_millis();
+                let mut cache = ctx
+                    .cache
+                    .write()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                cache.outputs.insert(plugin.manifest.id.clone(), out);
+                cache.updated_at_ms = Some(now_ms);
+            });
         }
-        let out = batch_probe::run_probe_with_timeout(
-            plugin,
-            &ctx.app_data,
-            &ctx.version,
-            Some(&ctx.stop_flag),
-        );
-        let now_ms = Utc::now().timestamp_millis();
-        let mut cache = ctx
-            .cache
-            .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        cache.outputs.insert(plugin.manifest.id.clone(), out);
-        cache.updated_at_ms = Some(now_ms);
-    }
+    });
 }
 
 fn maybe_refresh_on_demand(ctx: &ServerContext, filter_ids: Option<&[String]>) {

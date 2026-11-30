@@ -960,6 +960,24 @@ async fn start_probe_batch(
     })
 }
 
+fn format_probe_display_name(
+    manifest_name: &str,
+    manifest_id: &str,
+    instance_id: &str,
+    label: &str,
+) -> String {
+    let trimmed = label.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case(instance_id)
+        || trimmed.eq_ignore_ascii_case(manifest_id)
+        || trimmed.eq_ignore_ascii_case(manifest_name)
+    {
+        manifest_name.to_string()
+    } else {
+        format!("{} ({})", manifest_name, trimmed)
+    }
+}
+
 fn run_and_emit_probe(
     handle: &tauri::AppHandle,
     data_dir: &PathBuf,
@@ -971,15 +989,12 @@ fn run_and_emit_probe(
     remote_batch: Option<&Result<HashMap<String, plugin_engine::runtime::PluginOutput>, String>>,
 ) {
     let plugin_id = account_context.instance_id.clone();
-    let probe_display_name = if account_context.label.trim().is_empty() {
-        plugin.manifest.name.clone()
-    } else {
-        format!(
-            "{} ({})",
-            plugin.manifest.name,
-            account_context.label.trim()
-        )
-    };
+    let probe_display_name = format_probe_display_name(
+        &plugin.manifest.name,
+        &plugin.manifest.id,
+        &account_context.instance_id,
+        &account_context.label,
+    );
     let result = match remote_batch {
         Some(Ok(map)) => {
             if let Some(remote_out) = map.get(&account_context.base_provider_id) {
@@ -1767,7 +1782,7 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        DAILY_ACTIVE_TRACKED_DAY_KEY, resolve_cursor_usage_stats_target,
+        format_probe_display_name, DAILY_ACTIVE_TRACKED_DAY_KEY, resolve_cursor_usage_stats_target,
         seconds_until_next_utc_day, should_show_main_window_on_launch, should_track_daily_active,
         start_hidden_from_setting,
     };
@@ -1777,6 +1792,27 @@ mod tests {
     #[test]
     fn should_track_when_no_previous_day() {
         assert!(should_track_daily_active(None, "2026-02-12"));
+    }
+
+    #[test]
+    fn format_probe_display_name_omits_redundant_base_labels() {
+        assert_eq!(
+            format_probe_display_name("Codex", "codex", "codex", "codex"),
+            "Codex"
+        );
+        assert_eq!(
+            format_probe_display_name(
+                "Antigravity CLI",
+                "antigravity-cli",
+                "antigravity-cli",
+                "Antigravity CLI"
+            ),
+            "Antigravity CLI"
+        );
+        assert_eq!(
+            format_probe_display_name("Claude", "claude", "claude:work", "Work"),
+            "Claude (Work)"
+        );
     }
 
     #[test]

@@ -32,7 +32,7 @@ export type PluginSettings = {
   providerLabels?: Record<string, string>;
 };
 
-export type AutoUpdateIntervalMinutes = 5 | 15 | 30 | 60;
+export type AutoUpdateIntervalMinutes = 1 | 2 | 5 | 15 | 30 | 60;
 
 export type ThemeMode = "system" | "light" | "dark" | "glass";
 
@@ -174,7 +174,7 @@ export const USAGE_HISTORY_RETENTION_OPTIONS: { value: number; label: string }[]
   { value: 0, label: "Forever" },
 ];
 
-const AUTO_UPDATE_INTERVALS: AutoUpdateIntervalMinutes[] = [5, 15, 30, 60];
+const AUTO_UPDATE_INTERVALS: AutoUpdateIntervalMinutes[] = [1, 2, 5, 15, 30, 60];
 const THEME_MODES: ThemeMode[] = ["system", "light", "dark", "glass"];
 const DISPLAY_MODES: DisplayMode[] = ["used", "left"];
 const RESET_TIMER_DISPLAY_MODES: ResetTimerDisplayMode[] = ["relative", "absolute"];

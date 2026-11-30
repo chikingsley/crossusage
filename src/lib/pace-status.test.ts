@@ -177,14 +177,19 @@ describe("calculatePaceForecast", () => {
     expect(forecast?.safeTargetRatePctPerUnit).toBeCloseTo(13.2, 5)
   })
 
-  it("suppresses burning-fast flag during fresh window warm-up", () => {
-    const resetsAtMs = Date.parse("2026-12-05T02:00:00.000Z")
+  it("suppresses burning-fast flag during fresh multi-day warm-up or low usage", () => {
+    const resetsAtMs = Date.parse("2026-12-07T00:00:00.000Z")
     const periodStartMs = resetsAtMs - WEEK_MS
-    // 2 hours into a 7-day window (~1.19% elapsed, under 3% warm-up threshold)
-    const nowMs = periodStartMs + 2 * 60 * 60 * 1000
-    const forecast = calculatePaceForecast(5, 100, resetsAtMs, WEEK_MS, nowMs)
-    expect(forecast?.status).toBe("behind")
-    expect(forecast?.isBurningFast).toBe(false)
+    // 7 hours into a 7-day weekly window with 14% used (e.g. OpenCode Go Monday start)
+    const earlyNowMs = periodStartMs + 7 * 60 * 60 * 1000
+    const earlyForecast = calculatePaceForecast(14, 100, resetsAtMs, WEEK_MS, earlyNowMs)
+    expect(earlyForecast?.status).toBe("behind")
+    expect(earlyForecast?.isBurningFast).toBe(false)
+
+    // After 2 days with only 18% used (under 20% usage floor), still suppress
+    const lowUseNowMs = periodStartMs + 2 * ONE_DAY_MS
+    const lowUseForecast = calculatePaceForecast(18, 100, resetsAtMs, WEEK_MS, lowUseNowMs)
+    expect(lowUseForecast?.isBurningFast).toBe(false)
   })
 
   it("uses hourly rate unit for 5-hour session windows", () => {
