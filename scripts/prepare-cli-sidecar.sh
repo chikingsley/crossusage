@@ -52,7 +52,11 @@ if [[ "$TARGET" == "$HOST_TRIPLE" ]]; then
   fi
 else
   echo "==> Building crossusage-cli for cross-target $TARGET"
-  cargo build --release -p crossusage-cli --target "$TARGET"
+  if [[ "$TARGET" == *"windows-msvc"* ]] && command -v cargo-xwin >/dev/null 2>&1; then
+    cargo xwin build --release -p crossusage-cli --target "$TARGET"
+  else
+    cargo build --release -p crossusage-cli --target "$TARGET"
+  fi
   if [[ "$TARGET" == *"windows"* ]]; then
     SRC="$ROOT/target/$TARGET/release/crossusage-cli.exe"
   else
