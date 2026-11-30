@@ -96,8 +96,6 @@ function App() {
     setUsageSpikeAlertThresholdPct,
     setShowTrayIcon,
     setShowTrayInsight,
-    setShowTotalSpend,
-    setTotalSpendMetric,
   } = useAppPreferencesStore(
     useShallow((state) => ({
       autoUpdateInterval: state.autoUpdateInterval,
@@ -131,8 +129,6 @@ function App() {
       setUsageSpikeAlertThresholdPct: state.setUsageSpikeAlertThresholdPct,
       setShowTrayIcon: state.setShowTrayIcon,
       setShowTrayInsight: state.setShowTrayInsight,
-      setShowTotalSpend: state.setShowTotalSpend,
-      setTotalSpendMetric: state.setTotalSpendMetric,
     }))
   )
 
@@ -197,8 +193,6 @@ function App() {
     setUIScale,
     setShowTrayIcon,
     setShowTrayInsight,
-    setShowTotalSpend,
-    setTotalSpendMetric,
     setGlobalShortcut,
     setStartHidden,
     setStartOnLogin,

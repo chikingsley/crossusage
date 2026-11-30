@@ -35,14 +35,17 @@ console.warn = (...args: unknown[]) => {
 };
 
 /**
- * macOS only: undecorated tray popover look (transparent html/body; see `index.css`).
- * Linux/Windows use native title bar from Rust `panel_*::init` — no blur-to-hide.
+ * macOS: undecorated tray popover with top arrow (`tauri-popover`).
+ * Windows: frameless bottom-right tray flyout (`tauri-flyout`).
+ * Linux: native window frame from `panel_linux::init`.
  */
 if (isTauri()) {
   void (async () => {
     const platform = await invoke<string>("get_platform");
     if (platform === "macos") {
       document.documentElement.classList.add("tauri-popover");
+    } else if (platform === "windows") {
+      document.documentElement.classList.add("tauri-flyout");
     }
   })();
 }

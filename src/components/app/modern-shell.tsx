@@ -291,12 +291,12 @@ export function ModernShell({
           const monitor = await currentMonitor()
           const scale = monitor?.scaleFactor || window.devicePixelRatio || 1
           const maxLogical = monitor
-            ? Math.floor((monitor.size.height / scale) * 0.9)
-            : 820
+            ? Math.floor((monitor.size.height / scale) * 0.82)
+            : 760
           const win = getCurrentWindow()
           const inner = await win.innerSize()
-          const currentWidthLogical = Math.max(360, Math.round(inner.width / scale))
-          const targetHeightLogical = Math.max(300, Math.min(desiredLogical, maxLogical))
+          const currentWidthLogical = Math.max(340, Math.round(inner.width / scale))
+          const targetHeightLogical = Math.max(260, Math.min(desiredLogical, maxLogical))
           await win.setSize(new LogicalSize(currentWidthLogical, targetHeightLogical))
         } catch {
           // Ignore resize failures in headless/test environments

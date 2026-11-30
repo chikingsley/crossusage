@@ -103,8 +103,6 @@ const UI_SCALE_KEY = "uiScale";
 const REDUCE_ANIMATIONS_KEY = "reduceAnimations";
 const SHOW_TRAY_ICON_KEY = "showTrayIcon";
 const SHOW_TRAY_INSIGHT_KEY = "showTrayInsight";
-const SHOW_TOTAL_SPEND_KEY = "showTotalSpend";
-const TOTAL_SPEND_METRIC_KEY = "totalSpendMetric";
 const SHOW_ACCOUNT_IDENTITY_KEY = "showAccountIdentity";
 const PERSIST_USAGE_HISTORY_KEY = "persistUsageHistory";
 const USAGE_HISTORY_RETENTION_DAYS_KEY = "usageHistoryRetentionDays";
@@ -149,8 +147,6 @@ export const MODERN_DENSITY_OPTIONS: { value: ModernDensity; label: string }[] =
 
 export const DEFAULT_SHOW_TRAY_ICON = true;
 export const DEFAULT_SHOW_TRAY_INSIGHT = true;
-export const DEFAULT_SHOW_TOTAL_SPEND = true;
-export const DEFAULT_TOTAL_SPEND_METRIC = "apiSpend";
 export const DEFAULT_MODERN_DENSITY: ModernDensity = "regular";
 export const DEFAULT_SHOW_ACCOUNT_IDENTITY = true;
 /** `0` = keep forever (row cap still applies in SQLite). */
@@ -789,7 +785,7 @@ export function mergeStoredProviderAccounts(
   accounts: StoredProviderAccountSummary[],
   plugins: PluginMeta[],
 ): PluginSettings {
-  if (accounts.length === 0) return settings
+  if (!Array.isArray(accounts) || accounts.length === 0) return settings
 
   let order = [...settings.order]
   const providerInstances = { ...(settings.providerInstances ?? {}) }
@@ -1011,30 +1007,6 @@ export async function saveShowTrayInsight(value: boolean): Promise<void> {
   await store.save();
 }
 
-export async function loadShowTotalSpend(): Promise<boolean> {
-  const stored = await store.get<unknown>(SHOW_TOTAL_SPEND_KEY);
-  if (typeof stored === "boolean") return stored;
-  return DEFAULT_SHOW_TOTAL_SPEND;
-}
-
-export async function saveShowTotalSpend(value: boolean): Promise<void> {
-  await store.set(SHOW_TOTAL_SPEND_KEY, value);
-  await store.save();
-}
-
-export async function loadTotalSpendMetric(): Promise<string> {
-  const stored = await store.get<unknown>(TOTAL_SPEND_METRIC_KEY);
-  if (stored === "apiSpend" || stored === "costPerMtok" || stored === "tokens") {
-    return stored;
-  }
-  return DEFAULT_TOTAL_SPEND_METRIC;
-}
-
-export async function saveTotalSpendMetric(value: string): Promise<void> {
-  await store.set(TOTAL_SPEND_METRIC_KEY, value);
-  await store.save();
-}
-
 export async function loadShowAccountIdentity(): Promise<boolean> {
   const stored = await store.get<unknown>(SHOW_ACCOUNT_IDENTITY_KEY);
   if (typeof stored === "boolean") return stored;
@@ -1097,77 +1069,6 @@ export async function saveModernDensity(value: ModernDensity): Promise<void> {
   await store.save();
 }
 
-// --- Product polls (consent-first; default ON) ---
-
-const PRODUCT_POLLS_ENABLED_KEY = "polls.enabled";
-const PRODUCT_POLLS_INSTALL_ID_KEY = "polls.installId";
-const PRODUCT_POLLS_ANSWERED_KEY = "polls.answered";
-const PRODUCT_POLLS_DISMISSED_KEY = "polls.dismissed";
-const PRODUCT_POLLS_LAST_FETCH_AT_KEY = "polls.lastFetchAt";
-
-export const DEFAULT_PRODUCT_POLLS_ENABLED = true;
-
-export async function loadProductPollsEnabled(): Promise<boolean> {
-  const stored = await store.get<unknown>(PRODUCT_POLLS_ENABLED_KEY);
-  if (typeof stored === "boolean") return stored;
-  return DEFAULT_PRODUCT_POLLS_ENABLED;
-}
-
-export async function saveProductPollsEnabled(value: boolean): Promise<void> {
-  await store.set(PRODUCT_POLLS_ENABLED_KEY, value);
-  await store.save();
-}
-
-export async function loadProductPollsInstallId(): Promise<string | null> {
-  const stored = await store.get<unknown>(PRODUCT_POLLS_INSTALL_ID_KEY);
-  return typeof stored === "string" && stored.length > 0 ? stored : null;
-}
-
-export async function saveProductPollsInstallId(value: string): Promise<void> {
-  await store.set(PRODUCT_POLLS_INSTALL_ID_KEY, value);
-  await store.save();
-}
-
-export async function loadProductPollsAnswered(): Promise<Record<string, string>> {
-  const stored = await store.get<unknown>(PRODUCT_POLLS_ANSWERED_KEY);
-  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {};
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(stored as Record<string, unknown>)) {
-    if (typeof v === "string") out[k] = v;
-  }
-  return out;
-}
-
-export async function saveProductPollsAnswered(value: Record<string, string>): Promise<void> {
-  await store.set(PRODUCT_POLLS_ANSWERED_KEY, value);
-  await store.save();
-}
-
-export async function loadProductPollsDismissed(): Promise<Record<string, number>> {
-  const stored = await store.get<unknown>(PRODUCT_POLLS_DISMISSED_KEY);
-  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {};
-  const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(stored as Record<string, unknown>)) {
-    if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
-  }
-  return out;
-}
-
-export async function saveProductPollsDismissed(value: Record<string, number>): Promise<void> {
-  await store.set(PRODUCT_POLLS_DISMISSED_KEY, value);
-  await store.save();
-}
-
-export async function loadProductPollsLastFetchAt(): Promise<number | null> {
-  const stored = await store.get<unknown>(PRODUCT_POLLS_LAST_FETCH_AT_KEY);
-  return typeof stored === "number" && Number.isFinite(stored) ? stored : null;
-}
-
-export async function saveProductPollsLastFetchAt(value: number): Promise<void> {
-  await store.set(PRODUCT_POLLS_LAST_FETCH_AT_KEY, value);
-  await store.save();
-}
-
 /** Plugin ids we already notified about after an update (#838). */
 const NOTIFIED_NEW_PROVIDERS_KEY = "notifiedNewProviders";
 
@@ -1183,7 +1084,7 @@ export async function saveNotifiedNewProviders(ids: string[]): Promise<void> {
   await store.save();
 }
 
-/** Restore UI preferences to defaults. Does not wipe plugin enablement, credentials, or poll identity. */
+/** Restore UI preferences to defaults. Does not wipe plugin enablement or credentials. */
 export async function resetAllUserPreferences(): Promise<void> {
   await store.set(AUTO_UPDATE_SETTINGS_KEY, DEFAULT_AUTO_UPDATE_INTERVAL);
   await store.set(THEME_MODE_KEY, DEFAULT_THEME_MODE);
@@ -1208,13 +1109,10 @@ export async function resetAllUserPreferences(): Promise<void> {
   await store.set(REDUCE_ANIMATIONS_KEY, DEFAULT_REDUCE_ANIMATIONS);
   await store.set(SHOW_TRAY_ICON_KEY, DEFAULT_SHOW_TRAY_ICON);
   await store.set(SHOW_TRAY_INSIGHT_KEY, DEFAULT_SHOW_TRAY_INSIGHT);
-  await store.set(SHOW_TOTAL_SPEND_KEY, DEFAULT_SHOW_TOTAL_SPEND);
-  await store.set(TOTAL_SPEND_METRIC_KEY, DEFAULT_TOTAL_SPEND_METRIC);
   await store.set(SHOW_ACCOUNT_IDENTITY_KEY, DEFAULT_SHOW_ACCOUNT_IDENTITY);
   await store.set(MODERN_DENSITY_KEY, DEFAULT_MODERN_DENSITY);
   await store.set(MODERN_LAYOUT_KEY, EMPTY_MODERN_LAYOUT);
   await store.set(PERSIST_USAGE_HISTORY_KEY, false);
   await store.set(USAGE_HISTORY_RETENTION_DAYS_KEY, DEFAULT_USAGE_HISTORY_RETENTION_DAYS);
-  await store.set(PRODUCT_POLLS_ENABLED_KEY, DEFAULT_PRODUCT_POLLS_ENABLED);
   await store.save();
 }

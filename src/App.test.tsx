@@ -210,6 +210,13 @@ vi.mock("@tauri-apps/plugin-autostart", () => ({
   isEnabled: state.autostartIsEnabledMock,
 }))
 
+vi.mock("@tauri-apps/plugin-notification", () => ({
+  isPermissionGranted: vi.fn().mockResolvedValue(true),
+  requestPermission: vi.fn().mockResolvedValue("granted"),
+  sendNotification: vi.fn(),
+  onAction: vi.fn(async () => ({ unregister: vi.fn(async () => undefined) })),
+}))
+
 vi.mock("@/lib/tray-icon-size", () => ({
   getTrayIconSizePx: () => 36,
 }))
@@ -247,7 +254,14 @@ vi.mock("@/lib/settings", async () => {
     loadThemeMode: state.loadThemeModeMock,
     saveThemeMode: state.saveThemeModeMock,
     loadModernDensity: async () => "regular" as const,
-    loadModernLayout: async () => actual.normalizeModernLayout(undefined),
+    loadModernLayout: async () => ({
+      placedMetricIds: [],
+      providerOrder: [],
+      metricOrderByProvider: {},
+      pinnedMetricIds: [],
+      trayFocusProviderId: null,
+      initialized: false,
+    }),
     saveModernLayout: async () => undefined,
     loadPersistUsageHistory: async () => false,
     loadUsageHistoryRetentionDays: async () => 90,
@@ -256,8 +270,6 @@ vi.mock("@/lib/settings", async () => {
     loadAppLocale: async () => "auto" as const,
     loadDisplayCurrency: async () => "auto" as const,
     loadShowTrayInsight: async () => true,
-    loadShowTotalSpend: async () => true,
-    loadTotalSpendMetric: async () => "apiSpend",
     loadUsageAlertEnabled: async () => false,
     loadUsageAlertThreshold: async () => 20 as const,
     loadUsageAlertCustomThreshold: async () => null,
@@ -289,15 +301,18 @@ vi.mock("@/lib/settings", async () => {
 })
 
 import { App } from "@/App"
+import { EMPTY_MODERN_LAYOUT } from "@/lib/modern-layout"
 import { useAppPluginStore } from "@/stores/app-plugin-store"
 import { useAppPreferencesStore } from "@/stores/app-preferences-store"
 import { useAppUiStore } from "@/stores/app-ui-store"
+import { useModernLayoutStore } from "@/stores/modern-layout-store"
 
 describe("App", () => {
   beforeEach(() => {
     useAppUiStore.getState().resetState()
     useAppPluginStore.getState().resetState()
     useAppPreferencesStore.getState().resetState()
+    useModernLayoutStore.setState({ ...EMPTY_MODERN_LAYOUT, hydrated: false, pinLimitNotice: null })
 
     state.probeHandlers = null
     state.invokeMock.mockReset()
@@ -394,6 +409,10 @@ describe("App", () => {
     state.resolveResourceMock.mockResolvedValue("/resource/icons/tray-icon.png")
     state.invokeMock.mockImplementation(async (cmd: string) => {
       if (cmd === "get_platform") return "macos"
+      if (cmd === "list_provider_accounts") return []
+      if (cmd === "get_os_diagnostics") {
+        return { family: "macos", arch: "aarch64", distro: null, kernel: null }
+      }
       if (cmd === "list_plugins") {
         return [
           { id: "a", name: "Alpha", iconUrl: "icon-a", primaryProgressLabel: null, lines: [{ type: "text", label: "Now", scope: "overview" }] },

@@ -50,9 +50,6 @@ import {
   migrateWindsurfToDevin,
   loadThemeMode,
   loadReduceAnimations,
-  loadProductPollsAnswered,
-  loadProductPollsEnabled,
-  loadProductPollsInstallId,
   normalizePluginSettings,
   resetAllUserPreferences,
   saveAutoUpdateInterval,
@@ -61,9 +58,6 @@ import {
   saveMenubarIconStyle,
   savePreferMenubarWeeklyLimit,
   savePluginSettings,
-  saveProductPollsAnswered,
-  saveProductPollsEnabled,
-  saveProductPollsInstallId,
   saveReduceAnimations,
   saveResetTimerDisplayMode,
   saveShowAccountIdentity,
@@ -920,7 +914,7 @@ describe("settings", () => {
   })
 
   describe("resetAllUserPreferences", () => {
-    it("restores UI prefs and keeps plugins plus poll identity", async () => {
+    it("restores UI prefs and keeps plugins", async () => {
       const plugins = {
         order: ["cursor"],
         disabled: ["mock"],
@@ -931,9 +925,6 @@ describe("settings", () => {
       await savePluginSettings(plugins)
       await saveThemeMode("dark")
       await saveReduceAnimations(true)
-      await saveProductPollsEnabled(false)
-      await saveProductPollsInstallId("install-keep")
-      await saveProductPollsAnswered({ "poll-1": "opt-a" })
       await saveStartHidden(true)
 
       await resetAllUserPreferences()
@@ -941,10 +932,7 @@ describe("settings", () => {
       await expect(loadThemeMode()).resolves.toBe(DEFAULT_THEME_MODE)
       await expect(loadStartHidden()).resolves.toBe(DEFAULT_START_HIDDEN)
       await expect(loadReduceAnimations()).resolves.toBe(DEFAULT_REDUCE_ANIMATIONS)
-      await expect(loadProductPollsEnabled()).resolves.toBe(true)
       await expect(loadPluginSettings()).resolves.toEqual(plugins)
-      await expect(loadProductPollsInstallId()).resolves.toBe("install-keep")
-      await expect(loadProductPollsAnswered()).resolves.toEqual({ "poll-1": "opt-a" })
     })
   })
 })

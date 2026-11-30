@@ -176,13 +176,13 @@ body,
   padding-top: 10px;
 }
 
-/* Native title bar (Linux/Windows): no arrow spacer or rounded clipping corners. */
-html:not(.tauri-popover),
-html:not(.tauri-popover) body {
+/* Native title bar (Linux) and non-popover fallbacks: no arrow spacer or rounded clipping corners. */
+html:not(.tauri-popover):not(.tauri-flyout),
+html:not(.tauri-popover):not(.tauri-flyout) body {
   background: var(--background);
 }
 
-html:not(.tauri-popover) .app-popover-shell {
+html:not(.tauri-popover):not(.tauri-flyout) .app-popover-shell {
   padding-top: 0;
   flex: 1;
   min-height: 0;
@@ -210,7 +210,7 @@ html.tray-hover #root {
   background: transparent;
 }
 
-html:not(.tauri-popover) .app-panel-surface {
+html:not(.tauri-popover):not(.tauri-flyout) .app-panel-surface {
   flex: 1;
   min-height: 0;
   border-radius: 0;
@@ -219,6 +219,28 @@ html:not(.tauri-popover) .app-panel-surface {
 
 html:not(.tauri-popover) .app-panel-surface::after {
   display: none;
+}
+
+/* Windows frameless bottom-right tray flyout */
+html.tauri-flyout,
+html.tauri-flyout body {
+  background-color: transparent !important;
+}
+
+html.tauri-flyout .app-popover-shell {
+  padding-top: 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+html.tauri-flyout .app-panel-surface {
+  flex: 1;
+  min-height: 0;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: none;
 }
 
 .tray-arrow {

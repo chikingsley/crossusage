@@ -76,6 +76,14 @@ vi.mock("@/lib/settings", async (importOriginal) => {
     resetAllUserPreferences: settingsMocks.resetAllUserPreferences,
     loadPersistUsageHistory: settingsMocks.loadPersistUsageHistory,
     loadUsageHistoryRetentionDays: settingsMocks.loadUsageHistoryRetentionDays,
+    loadModernLayout: async () => ({
+      placedMetricIds: [],
+      providerOrder: [],
+      metricOrderByProvider: {},
+      pinnedMetricIds: [],
+      trayFocusProviderId: null,
+      initialized: false,
+    }),
   }
 })
 
@@ -160,7 +168,12 @@ afterEach(() => {
 })
 
 beforeEach(() => {
-  tauriMocks.invoke.mockResolvedValue(undefined)
+  tauriMocks.invoke.mockImplementation(async (cmd: string) => {
+    if (cmd === "get_os_diagnostics") {
+      return { family: "macos", arch: "aarch64", distro: null, kernel: null }
+    }
+    return undefined
+  })
   tauriMocks.isTauri.mockReturnValue(false)
   settingsMocks.resetAllUserPreferences.mockResolvedValue(undefined)
   settingsMocks.loadPersistUsageHistory.mockResolvedValue(false)

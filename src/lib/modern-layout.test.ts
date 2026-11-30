@@ -75,14 +75,14 @@ describe("modern-layout pins", () => {
   })
 })
 
-describe("classic ↔ modern dashboard sync", () => {
+describe("dashboard ↔ tray line sync", () => {
   const descriptors = [
     desc("cursor", "Total usage"),
     desc("cursor", "Cursor Models"),
     desc("claude", "Session"),
   ]
 
-  it("places all metrics when trayLines unset (Classic provider detail default)", () => {
+  it("places all metrics when trayLines unset (default enabled set)", () => {
     const ids = placedIdsFromPluginSettings(baseSettings, descriptors)
     expect(ids).toEqual([cursorTotal, cursorAuto, claudeSession])
   })

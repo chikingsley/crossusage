@@ -64,20 +64,22 @@ export const useModernLayoutStore = create<ModernLayoutStore>((set, get) => ({
     const current = get()
     if (current.initialized) return
 
-    const placed = placedIdsFromPluginSettings(pluginSettings, descriptors)
     let pinned = filterKnown(
       seedPinnedFromTray.length > 0 ? seedPinnedFromTray : DEFAULT_PINNED_METRIC_IDS,
       descriptors,
     )
-    if (pinned.length === 0 && placed.length > 0) {
-      pinned = filterKnown(placed, descriptors).slice(0, 4)
+    if (pinned.length === 0) {
+      const placed = placedIdsFromPluginSettings(pluginSettings, descriptors)
+      if (placed.length > 0) {
+        pinned = filterKnown(placed, descriptors).slice(0, 4)
+      }
     }
     if (pinned.length === 0) {
       pinned = filterKnown(DEFAULT_PINNED_METRIC_IDS, descriptors)
     }
 
     const next: ModernLayoutState = {
-      placedMetricIds: placed,
+      placedMetricIds: [],
       providerOrder: providerOrderFromPluginSettings(pluginSettings, descriptors),
       metricOrderByProvider: defaultMetricOrderByProvider(descriptors),
       pinnedMetricIds: pinned,
