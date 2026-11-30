@@ -1,6 +1,6 @@
-import type { PaceResult, PaceStatus } from "@/lib/pace-status"
+import type { PaceForecast, PaceResult, PaceStatus, RateUnit } from "@/lib/pace-status"
 import type { ProgressFormat } from "@/lib/plugin-types"
-import type { DisplayMode } from "@/lib/settings"
+import type { DisplayMode, TimeFormatMode } from "@/lib/settings"
 import i18n from "@/i18n"
 import { formatMoney } from "@/lib/locale-format"
 import { formatCountNumber } from "@/lib/utils"
@@ -127,4 +127,82 @@ export function formatDeficitText(
     return `${formatMoney(roundedToCents, { sourceCurrency: "USD" })} ${suffix}`
   }
   return `${formatCountNumber(roundedToCents)} ${format.suffix} ${suffix}`
+}
+
+function getLocalDayDiff(targetMs: number, nowMs: number): number {
+  const target = new Date(targetMs)
+  const now = new Date(nowMs)
+  const targetDay = Date.UTC(target.getFullYear(), target.getMonth(), target.getDate())
+  const nowDay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.round((targetDay - nowDay) / 86_400_000)
+}
+
+function formatClock(timestampMs: number, mode: TimeFormatMode): string {
+  const opts: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" }
+  if (mode === "12h") opts.hour12 = true
+  else if (mode === "24h") opts.hour12 = false
+  return new Intl.DateTimeFormat(undefined, opts).format(timestampMs)
+}
+
+/**
+ * Formats an exact exhaustion timestamp like "Today 7:20 PM", "Tomorrow 7:20 PM",
+ * "Mon 7:20 PM", or "Dec 12, 7:20 PM".
+ */
+export function formatProjectedExhaustLabel(
+  projectedExhaustAtMs: number,
+  nowMs: number,
+  timeFormatMode: TimeFormatMode = "auto",
+): string | null {
+  if (!Number.isFinite(projectedExhaustAtMs) || !Number.isFinite(nowMs)) return null
+  const timeText = formatClock(projectedExhaustAtMs, timeFormatMode)
+  const dayDiff = getLocalDayDiff(projectedExhaustAtMs, nowMs)
+  if (dayDiff <= 0) return `Today ${timeText}`
+  if (dayDiff === 1) return `Tomorrow ${timeText}`
+  if (dayDiff < 7) {
+    const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(
+      projectedExhaustAtMs,
+    )
+    return `${weekday} ${timeText}`
+  }
+  const monthDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(
+    projectedExhaustAtMs,
+  )
+  return `${monthDay}, ${timeText}`
+}
+
+export function formatRatePerUnit(ratePct: number, unit: RateUnit): string {
+  const suffix = unit === "day" ? "%/d" : "%/h"
+  if (!Number.isFinite(ratePct) || ratePct <= 0) return `0${suffix}`
+  if (ratePct < 0.1) return `<0.1${suffix}`
+  if (ratePct < 10) {
+    const rounded = Math.round(ratePct * 10) / 10
+    const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+    return `${text}${suffix}`
+  }
+  return `${Math.round(ratePct)}${suffix}`
+}
+
+export function formatPaceComparisonText(forecast: PaceForecast): string {
+  const nowRate = formatRatePerUnit(forecast.currentRatePctPerUnit, forecast.rateUnit)
+  const targetRate = formatRatePerUnit(forecast.safeTargetRatePctPerUnit, forecast.rateUnit)
+  return `${nowRate} now · target ${targetRate}`
+}
+
+export function formatBurningFastInlineSummary({
+  forecast,
+  nowMs,
+  timeFormatMode = "auto",
+}: {
+  forecast: PaceForecast | null
+  nowMs: number
+  timeFormatMode?: TimeFormatMode
+}): string | null {
+  if (!forecast || !forecast.isBurningFast || forecast.projectedExhaustAtMs == null) return null
+  const when = formatProjectedExhaustLabel(forecast.projectedExhaustAtMs, nowMs, timeFormatMode)
+  if (!when) return null
+  const early = forecast.earlyByMs != null ? formatCompactDuration(forecast.earlyByMs) : null
+  const comparison = formatPaceComparisonText(forecast)
+  return early
+    ? `Runs out ${when} (${early} early) · ${comparison}`
+    : `Runs out ${when} · ${comparison}`
 }

@@ -106,4 +106,89 @@ describe("useUsageAlert", () => {
 
     expect(sendNotificationAsync).not.toHaveBeenCalled()
   })
+
+  it("does not re-fire pace alert in the same reset window after brief fluctuation (#1660)", () => {
+    const resetsAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString()
+    const { result } = renderHook(() => useUsageAlert())
+    result.current.checkUsageAlert(
+      makeOutput({
+        lines: [
+          {
+            type: "progress",
+            label: "Total usage",
+            used: 80,
+            limit: 100,
+            format: { kind: "percent" },
+            resetsAt,
+            periodDurationMs: WEEK_MS,
+          },
+        ],
+      }),
+    )
+    const paceCallsBefore = sendNotificationAsync.mock.calls.filter((c) =>
+      String(c[0]?.body).includes("projected to run out before reset"),
+    ).length
+    expect(paceCallsBefore).toBe(1)
+
+    // Brief dip back to on-track, then back behind in the SAME reset window
+    result.current.checkUsageAlert(
+      makeOutput({
+        lines: [
+          {
+            type: "progress",
+            label: "Total usage",
+            used: 50,
+            limit: 100,
+            format: { kind: "percent" },
+            resetsAt,
+            periodDurationMs: WEEK_MS,
+          },
+        ],
+      }),
+    )
+    result.current.checkUsageAlert(
+      makeOutput({
+        lines: [
+          {
+            type: "progress",
+            label: "Total usage",
+            used: 82,
+            limit: 100,
+            format: { kind: "percent" },
+            resetsAt,
+            periodDurationMs: WEEK_MS,
+          },
+        ],
+      }),
+    )
+    const paceCallsAfter = sendNotificationAsync.mock.calls.filter((c) =>
+      String(c[0]?.body).includes("projected to run out before reset"),
+    ).length
+    expect(paceCallsAfter).toBe(1)
+  })
+
+  it("sends Use it or lose it alert when >=75% elapsed with low projected usage (#1598)", () => {
+    const resetsAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() // 6d / 7d elapsed
+    const { result } = renderHook(() => useUsageAlert())
+    result.current.checkUsageAlert(
+      makeOutput({
+        lines: [
+          {
+            type: "progress",
+            label: "Total usage",
+            used: 15,
+            limit: 100,
+            format: { kind: "percent" },
+            resetsAt,
+            periodDurationMs: WEEK_MS,
+          },
+        ],
+      }),
+    )
+    expect(sendNotificationAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining("Use it or lose it: Cursor (Total usage) has 85% left"),
+      }),
+    )
+  })
 })

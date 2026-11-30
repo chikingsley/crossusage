@@ -1,7 +1,8 @@
 import { useCallback, useRef } from "react"
 import { convertFileSrc } from "@tauri-apps/api/core"
 import type { PluginOutput } from "@/lib/plugin-types"
-import { calculatePaceStatus, stableResetKeyMs } from "@/lib/pace-status"
+import { calculatePaceForecast, calculatePaceStatus, stableResetKeyMs } from "@/lib/pace-status"
+import { formatCompactDuration, formatProjectedExhaustLabel } from "@/lib/pace-tooltip"
 import { sendNotificationAsync } from "@/lib/notification"
 import { resolvePrimaryProgressLine } from "@/lib/primary-progress-line"
 import { useAppPluginStore } from "@/stores/app-plugin-store"
@@ -15,12 +16,14 @@ export function useUsageAlert() {
     usageAlertSound,
     usagePaceAlertEnabled,
     preferMenubarWeeklyLimit,
+    timeFormatMode,
   } = useAppPreferencesStore()
 
   const { pluginsMeta, pluginSettings } = useAppPluginStore()
 
   const lowRemainingNotifiedRef = useRef<Record<string, boolean>>({})
-  const paceNotifiedRef = useRef<Record<string, boolean>>({})
+  const paceNotifiedRef = useRef<Record<string, number>>({})
+  const useItOrLoseItNotifiedRef = useRef<Record<string, number>>({})
 
   const sendAlert = useCallback(
     (providerId: string, _displayName: string, body: string) => {
@@ -87,7 +90,9 @@ export function useUsageAlert() {
         if (usagePaceAlertEnabled) {
           const resetsAtMs = primary.resetsAt ? Date.parse(primary.resetsAt) : NaN
           const periodDurationMs = primary.periodDurationMs
-          const paceKey = `${instanceId}:${stableResetKeyMs(resetsAtMs)}:pace`
+          const resetKey = stableResetKeyMs(resetsAtMs)
+          const paceKey = `${instanceId}:${resetKey}:pace`
+          const useItKey = `${instanceId}:${resetKey}:useItOrLoseIt`
 
           if (
             Number.isFinite(resetsAtMs) &&
@@ -102,14 +107,50 @@ export function useUsageAlert() {
               periodDurationMs,
               nowMs,
             )
-            if (pace?.status !== "behind") {
-              paceNotifiedRef.current[paceKey] = false
-            } else if (!paceNotifiedRef.current[paceKey]) {
-              paceNotifiedRef.current[paceKey] = true
+            const forecast = calculatePaceForecast(
+              primary.used,
+              primary.limit,
+              resetsAtMs,
+              periodDurationMs,
+              nowMs,
+            )
+            // Start a new alert window only once the old reset has passed (#1660).
+            const prevNotifiedReset = paceNotifiedRef.current[paceKey]
+            const alreadyNotifiedThisWindow =
+              prevNotifiedReset !== undefined && nowMs < prevNotifiedReset
+
+            if (pace?.status === "behind" && !alreadyNotifiedThisWindow) {
+              paceNotifiedRef.current[paceKey] = resetsAtMs
+              const when =
+                forecast?.projectedExhaustAtMs != null
+                  ? formatProjectedExhaustLabel(forecast.projectedExhaustAtMs, nowMs, timeFormatMode)
+                  : null
+              const early =
+                forecast?.earlyByMs != null ? formatCompactDuration(forecast.earlyByMs) : null
+              const etaSuffix =
+                when && early
+                  ? ` (${when}, ${early} early)`
+                  : when
+                    ? ` (${when})`
+                    : ""
               sendAlert(
                 instanceId,
                 displayName,
-                `${displayName} (${lineLabel}) — projected to run out before reset`,
+                `Burning fast: ${displayName} (${lineLabel}) — projected to run out before reset${etaSuffix}`,
+              )
+            }
+
+            const prevUseItReset = useItOrLoseItNotifiedRef.current[useItKey]
+            const alreadyNotifiedUseIt =
+              prevUseItReset !== undefined && nowMs < prevUseItReset
+            if (forecast?.isUseItOrLoseIt && !alreadyNotifiedUseIt) {
+              useItOrLoseItNotifiedRef.current[useItKey] = resetsAtMs
+              const remainingPct = Math.max(0, Math.round(remaining))
+              const leftDuration = formatCompactDuration(resetsAtMs - nowMs)
+              sendAlert(
+                instanceId,
+                displayName,
+                `Use it or lose it: ${displayName} (${lineLabel}) has ${remainingPct}% left${leftDuration ? ` with ${leftDuration} until reset` : ""}`,
               )
             }
           }
@@ -122,6 +163,7 @@ export function useUsageAlert() {
       pluginsMeta,
       preferMenubarWeeklyLimit,
       sendAlert,
+      timeFormatMode,
       usageAlertEnabled,
       usageAlertThreshold,
       usagePaceAlertEnabled,

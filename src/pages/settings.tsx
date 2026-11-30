@@ -2091,7 +2091,7 @@ export function SettingsPage({
                 checked={usagePaceAlertEnabled}
                 onCheckedChange={(checked) => onUsagePaceAlertEnabledChange(checked === true)}
               />
-              Warn when on pace to run out before reset
+              Warn when burning fast or underusing before reset
             </label>
             <label className="flex items-center gap-2 text-sm select-none text-foreground">
               <Checkbox

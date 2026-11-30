@@ -16,8 +16,15 @@ import { RateLimitResetsValue } from "@/components/rate-limit-resets-popover"
 import type { ExpiryStatusDot, ManifestLine, MetricLine, ModelSpendBreakdown, PluginLink } from "@/lib/plugin-types"
 import { groupLinesByType } from "@/lib/group-lines-by-type"
 import { clamp01, cn, formatCountNumber } from "@/lib/utils"
-import { calculateDeficit, calculatePaceStatus, type PaceStatus } from "@/lib/pace-status"
-import { buildPaceDetailText, formatDeficitText, formatRunsOutText, getPaceStatusText } from "@/lib/pace-tooltip"
+import { calculateDeficit, calculatePaceForecast, calculatePaceStatus, type PaceStatus } from "@/lib/pace-status"
+import {
+  buildPaceDetailText,
+  formatDeficitText,
+  formatPaceComparisonText,
+  formatProjectedExhaustLabel,
+  formatRunsOutText,
+  getPaceStatusText,
+} from "@/lib/pace-tooltip"
 import { formatResetAbsoluteLabel, formatResetRelativeLabel, formatResetTooltipText } from "@/lib/reset-tooltip"
 import { formatMoney } from "@/lib/locale-format"
 import { useAppPreferencesStore } from "@/stores/app-preferences-store"
@@ -759,6 +766,22 @@ function MetricLineRenderer({
           nowMs: now,
         })
       : null
+    const forecast =
+      hasPaceContext && line.format.kind === "percent" && periodDurationMs! > 0
+        ? calculatePaceForecast(line.used, line.limit, resetsAtMs, periodDurationMs!, now)
+        : null
+    const burningFastDetail =
+      forecast?.isBurningFast && !isLimitReached && forecast.projectedExhaustAtMs != null
+        ? (() => {
+            const when = formatProjectedExhaustLabel(
+              forecast.projectedExhaustAtMs,
+              now,
+              timeFormatMode,
+            )
+            const comparison = formatPaceComparisonText(forecast)
+            return when ? `${when} · ${comparison}` : comparison
+          })()
+        : null
 
     return (
       <div>
@@ -766,6 +789,11 @@ function MetricLineRenderer({
           {line.label}
           {paceStatus && (
             <PaceIndicator status={paceStatus} detailText={paceDetailText} isLimitReached={isLimitReached} />
+          )}
+          {forecast?.isUseItOrLoseIt && (
+            <span className="ml-auto text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25">
+              Use it or lose it
+            </span>
           )}
         </div>
         <Progress
@@ -828,6 +856,11 @@ function MetricLineRenderer({
                 {runsOutText}
               </span>
             )}
+          </div>
+        )}
+        {burningFastDetail && (
+          <div className="text-[11px] font-medium text-red-600 dark:text-red-400 tabular-nums text-right mt-0.5">
+            {burningFastDetail}
           </div>
         )}
       </div>

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { type PaceResult } from "@/lib/pace-status"
+import { calculatePaceForecast, type PaceResult } from "@/lib/pace-status"
 import {
   buildPaceDetailText,
+  formatBurningFastInlineSummary,
   formatCompactDuration,
   formatDeficitText,
+  formatProjectedExhaustLabel,
+  formatRatePerUnit,
   formatRunsOutText,
   getPaceStatusText,
 } from "@/lib/pace-tooltip"
@@ -296,5 +299,27 @@ describe("formatDeficitText", () => {
 
   it("shows the first displayable count deficit", () => {
     expect(formatDeficitText(0.005, { kind: "count", suffix: "requests" }, "used")).toBe("0.01 requests in deficit")
+  })
+
+  it("formats exact projected run-out label and inline summary", () => {
+    const weekMs = 7 * ONE_DAY_MS
+    const resets = Date.parse("2026-12-05T02:00:00.000Z")
+    const now = resets - 5 * ONE_DAY_MS
+    const forecast = calculatePaceForecast(66, 100, resets, weekMs, now)
+    expect(forecast).not.toBeNull()
+    const label = formatProjectedExhaustLabel(forecast!.projectedExhaustAtMs!, now, "24h")
+    expect(label).toBeTruthy()
+    expect(label).toMatch(/Tomorrow|Today|\w+/)
+    expect(formatRatePerUnit(33, "day")).toBe("33%/d")
+    expect(formatRatePerUnit(6.84, "day")).toBe("6.8%/d")
+    expect(formatRatePerUnit(25, "hour")).toBe("25%/h")
+    const summary = formatBurningFastInlineSummary({
+      forecast,
+      nowMs: now,
+      timeFormatMode: "24h",
+    })
+    expect(summary).toContain("Runs out ")
+    expect(summary).toContain("early)")
+    expect(summary).toContain("33%/d now · target 6.8%/d")
   })
 })

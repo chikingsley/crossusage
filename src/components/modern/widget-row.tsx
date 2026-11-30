@@ -201,17 +201,40 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
   }
 
   const fraction = meterFraction(data)
+  const percent = Math.round(fraction * 100)
   const fillClass =
     data.paceStatus && !data.isLimitReached
       ? PACE_FILL[data.paceStatus]
       : "bg-primary"
   const fillColor = data.color
+  const clampedMarker =
+    typeof data.paceMarkerPercent === "number" && Number.isFinite(data.paceMarkerPercent)
+      ? Math.min(100, Math.max(0, data.paceMarkerPercent))
+      : null
+  const showMarker = clampedMarker !== null && percent > 0 && percent < 100
+  const markerTransform =
+    clampedMarker === null
+      ? undefined
+      : clampedMarker <= 0
+        ? "translateX(0)"
+        : clampedMarker >= 100
+          ? "translateX(-100%)"
+          : "translateX(-50%)"
 
   return (
     <div className={cn(compact ? "py-1" : "py-1.5", className)}>
       <div className={cn("flex items-center gap-1.5 mb-1", compact ? "text-xs" : "text-sm")}>
         <PaceDot data={data} />
         <span className="font-medium truncate flex-1">{data.label}</span>
+        {data.isBurningFast && !data.isLimitReached ? (
+          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-red-500/12 text-red-600 dark:text-red-400 border border-red-500/25 shrink-0">
+            Burning fast
+          </span>
+        ) : data.isUseItOrLoseIt ? (
+          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25 shrink-0">
+            Use it or lose it
+          </span>
+        ) : null}
         <span className="tabular-nums shrink-0">
           {data.textValue ? <MotionNumber value={data.textValue} className="motion-number" /> : null}
         </span>
@@ -220,11 +243,27 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
         <div
           className={cn("h-full rounded-full", !fillColor && fillClass)}
           style={{
-            width: `${Math.round(fraction * 100)}%`,
+            width: `${percent}%`,
             ...(fillColor ? { backgroundColor: fillColor } : {}),
           }}
         />
+        {showMarker ? (
+          <div
+            data-slot="progress-marker"
+            aria-hidden="true"
+            className="absolute top-0 bottom-0 w-0.5 z-10 pointer-events-none bg-foreground/75 dark:bg-white/80"
+            style={{
+              left: `${clampedMarker}%`,
+              transform: markerTransform,
+            }}
+          />
+        ) : null}
       </div>
+      {data.isBurningFast && data.burningFastSummary ? (
+        <p className={cn("font-medium text-red-600 dark:text-red-400 tabular-nums mt-0.5", compact ? "text-[10px]" : "text-xs")}>
+          {data.burningFastSummary}
+        </p>
+      ) : null}
       {data.textSecondary ? (
         <p className={cn("text-muted-foreground mt-0.5", compact ? "text-[10px]" : "text-xs")}>
           {data.textSecondary}

@@ -1,7 +1,7 @@
 import type { BarChartPoint, MetricLine } from "@/lib/plugin-types"
-import type { DisplayMode, ResetTimerDisplayMode } from "@/lib/settings"
-import { calculatePaceStatus, type PaceStatus } from "@/lib/pace-status"
-import { formatRunsOutText } from "@/lib/pace-tooltip"
+import type { DisplayMode, ResetTimerDisplayMode, TimeFormatMode } from "@/lib/settings"
+import { calculatePaceForecast, calculatePaceStatus, type PaceStatus } from "@/lib/pace-status"
+import { formatBurningFastInlineSummary, formatRunsOutText } from "@/lib/pace-tooltip"
 import { formatResetRelativeLabel } from "@/lib/reset-tooltip"
 import { isProgressLine } from "@/lib/primary-progress-line"
 import { clamp01, formatCountNumber } from "@/lib/utils"
@@ -23,6 +23,11 @@ export type WidgetData = {
   textSecondary: string | null
   paceStatus: PaceStatus | null
   paceDetail: string | null
+  paceMarkerPercent?: number | null
+  isBurningFast?: boolean
+  isUseItOrLoseIt?: boolean
+  projectedExhaustAtMs?: number | null
+  burningFastSummary?: string | null
   isLimitReached: boolean
   barChartPoints?: BarChartPoint[]
   barChartNote?: string
@@ -83,9 +88,18 @@ export function resolveWidgetData(args: {
   line: MetricLine | undefined
   displayMode: DisplayMode
   resetTimerDisplayMode: ResetTimerDisplayMode
+  timeFormatMode?: TimeFormatMode
   nowMs?: number
 }): WidgetData | null {
-  const { metricId, displayName, line, displayMode, resetTimerDisplayMode, nowMs = Date.now() } = args
+  const {
+    metricId,
+    displayName,
+    line,
+    displayMode,
+    resetTimerDisplayMode,
+    timeFormatMode = "auto",
+    nowMs = Date.now(),
+  } = args
   if (!line) return null
 
   if (line.type === "barChart") {
@@ -116,23 +130,47 @@ export function resolveWidgetData(args: {
     const periodDurationMs = line.periodDurationMs ?? null
     let paceStatus: PaceStatus | null = null
     let paceDetail: string | null = null
+    let paceMarkerPercent: number | null = null
+    let isBurningFast = false
+    let isUseItOrLoseIt = false
+    let projectedExhaustAtMs: number | null = null
+    let burningFastSummary: string | null = null
     if (
-      line.format.kind === "percent" &&
       resetsAtMs != null &&
+      Number.isFinite(resetsAtMs) &&
       periodDurationMs != null &&
       periodDurationMs > 0
     ) {
-      const pace = calculatePaceStatus(used, limit, resetsAtMs, periodDurationMs, nowMs)
-      if (pace) {
-        paceStatus = pace.status
-        if (pace.status === "behind") {
-          paceDetail = formatRunsOutText({
-            paceResult: pace,
-            used,
-            limit,
-            periodDurationMs,
-            resetsAtMs,
+      const periodStartMs = resetsAtMs - periodDurationMs
+      const elapsedFraction = clamp01((nowMs - periodStartMs) / periodDurationMs)
+      if (nowMs > periodStartMs && nowMs < resetsAtMs) {
+        const elapsedPercent = elapsedFraction * 100
+        paceMarkerPercent = displayMode === "used" ? elapsedPercent : 100 - elapsedPercent
+      }
+      if (line.format.kind === "percent") {
+        const pace = calculatePaceStatus(used, limit, resetsAtMs, periodDurationMs, nowMs)
+        if (pace) {
+          paceStatus = pace.status
+          if (pace.status === "behind") {
+            paceDetail = formatRunsOutText({
+              paceResult: pace,
+              used,
+              limit,
+              periodDurationMs,
+              resetsAtMs,
+              nowMs,
+            })
+          }
+        }
+        const forecast = calculatePaceForecast(used, limit, resetsAtMs, periodDurationMs, nowMs)
+        if (forecast) {
+          isBurningFast = forecast.isBurningFast
+          isUseItOrLoseIt = forecast.isUseItOrLoseIt
+          projectedExhaustAtMs = forecast.projectedExhaustAtMs
+          burningFastSummary = formatBurningFastInlineSummary({
+            forecast,
             nowMs,
+            timeFormatMode,
           })
         }
       }
@@ -163,6 +201,11 @@ export function resolveWidgetData(args: {
       textSecondary: resetLabel,
       paceStatus,
       paceDetail,
+      paceMarkerPercent,
+      isBurningFast,
+      isUseItOrLoseIt,
+      projectedExhaustAtMs,
+      burningFastSummary,
       isLimitReached: limit > 0 && used >= limit,
       color: line.color,
     }

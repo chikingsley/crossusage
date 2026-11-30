@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { calculateDeficit, calculatePaceStatus } from "@/lib/pace-status"
+import { calculateDeficit, calculatePaceForecast, calculatePaceStatus } from "@/lib/pace-status"
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000
 
@@ -144,5 +144,66 @@ describe("calculateDeficit", () => {
     const { resetsAtMs, nowMs } = midPeriodNowAndReset()
     // 50% elapsed, 120% used → deficit = 120 - 50 = 70
     expect(calculateDeficit(120, 100, resetsAtMs, ONE_DAY_MS, nowMs)).toBe(70)
+  })
+})
+
+describe("calculatePaceForecast", () => {
+  const WEEK_MS = 7 * ONE_DAY_MS
+  const FIVE_HOURS_MS = 5 * 60 * 60 * 1000
+
+  it("computes exact exhaustion ETA and daily target pace for 66% used with 5d left", () => {
+    const resetsAtMs = Date.parse("2026-12-05T02:00:00.000Z")
+    const nowMs = resetsAtMs - 5 * ONE_DAY_MS
+    const forecast = calculatePaceForecast(66, 100, resetsAtMs, WEEK_MS, nowMs)
+    expect(forecast).not.toBeNull()
+    expect(forecast?.status).toBe("behind")
+    expect(forecast?.isBurningFast).toBe(true)
+    expect(forecast?.isUseItOrLoseIt).toBe(false)
+    expect(forecast?.rateUnit).toBe("day")
+    expect(forecast?.currentRatePctPerUnit).toBeCloseTo(33, 5)
+    expect(forecast?.safeTargetRatePctPerUnit).toBeCloseTo(6.8, 5)
+    // 34% left at 33%/day = 1.0303 days (~24h 44m)
+    const expectedEtaMs = (34 / 33) * ONE_DAY_MS
+    expect(forecast?.projectedExhaustAtMs).toBeCloseTo(nowMs + expectedEtaMs, -2)
+    expect(forecast?.earlyByMs).toBeCloseTo(5 * ONE_DAY_MS - expectedEtaMs, -2)
+  })
+
+  it("computes daily pace for 34% used with 5d left", () => {
+    const resetsAtMs = Date.parse("2026-12-05T02:00:00.000Z")
+    const nowMs = resetsAtMs - 5 * ONE_DAY_MS
+    const forecast = calculatePaceForecast(34, 100, resetsAtMs, WEEK_MS, nowMs)
+    expect(forecast?.isBurningFast).toBe(true)
+    expect(forecast?.currentRatePctPerUnit).toBeCloseTo(17, 5)
+    expect(forecast?.safeTargetRatePctPerUnit).toBeCloseTo(13.2, 5)
+  })
+
+  it("suppresses burning-fast flag during fresh window warm-up", () => {
+    const resetsAtMs = Date.parse("2026-12-05T02:00:00.000Z")
+    const periodStartMs = resetsAtMs - WEEK_MS
+    // 2 hours into a 7-day window (~1.19% elapsed, under 3% warm-up threshold)
+    const nowMs = periodStartMs + 2 * 60 * 60 * 1000
+    const forecast = calculatePaceForecast(5, 100, resetsAtMs, WEEK_MS, nowMs)
+    expect(forecast?.status).toBe("behind")
+    expect(forecast?.isBurningFast).toBe(false)
+  })
+
+  it("uses hourly rate unit for 5-hour session windows", () => {
+    const resetsAtMs = Date.parse("2026-12-01T05:00:00.000Z")
+    const nowMs = resetsAtMs - 3 * 60 * 60 * 1000 // 2h elapsed, 3h left
+    const forecast = calculatePaceForecast(60, 100, resetsAtMs, FIVE_HOURS_MS, nowMs)
+    expect(forecast?.rateUnit).toBe("hour")
+    expect(forecast?.isBurningFast).toBe(true)
+    expect(forecast?.currentRatePctPerUnit).toBeCloseTo(30, 5)
+    expect(forecast?.safeTargetRatePctPerUnit).toBeCloseTo(40 / 3, 5)
+  })
+
+  it("flags Use It or Lose It near end of >=24h window with low projected usage", () => {
+    const resetsAtMs = Date.parse("2026-12-05T02:00:00.000Z")
+    const nowMs = resetsAtMs - ONE_DAY_MS // 6d / 7d elapsed (~85.7%)
+    const forecast = calculatePaceForecast(20, 100, resetsAtMs, WEEK_MS, nowMs)
+    expect(forecast?.isBurningFast).toBe(false)
+    expect(forecast?.isUseItOrLoseIt).toBe(true)
+    const zeroForecast = calculatePaceForecast(0, 100, resetsAtMs, WEEK_MS, nowMs)
+    expect(zeroForecast?.isUseItOrLoseIt).toBe(true)
   })
 })

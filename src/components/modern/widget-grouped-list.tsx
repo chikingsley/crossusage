@@ -1,3 +1,4 @@
+import { Flame } from "lucide-react"
 import type { PluginMeta } from "@/lib/plugin-types"
 import { metricIdPrefix, parseMetricId } from "@/lib/metric-id"
 import { WidgetRow } from "@/components/modern/widget-row"
@@ -23,6 +24,28 @@ type WidgetGroupedListProps = {
   onFocusProvider?: (pluginId: string) => void
 }
 
+export function collectBurningFastMetrics(groups: ProviderWidgetGroup[]): Array<{
+  group: ProviderWidgetGroup
+  metric: WidgetData
+}> {
+  const seen = new Set<string>()
+  const items: Array<{ group: ProviderWidgetGroup; metric: WidgetData }> = []
+  for (const group of groups) {
+    for (const metric of group.metrics) {
+      if (!metric.bounded || !metric.isBurningFast || metric.isLimitReached) continue
+      if (seen.has(metric.metricId)) continue
+      seen.add(metric.metricId)
+      items.push({ group, metric })
+    }
+  }
+  items.sort((a, b) => {
+    const at = a.metric.projectedExhaustAtMs ?? Number.POSITIVE_INFINITY
+    const bt = b.metric.projectedExhaustAtMs ?? Number.POSITIVE_INFINITY
+    return at - bt
+  })
+  return items
+}
+
 export function WidgetGroupedList({ groups, compact, className, onRefreshPlugin, onFocusProvider }: WidgetGroupedListProps) {
   if (groups.length === 0) {
     return (
@@ -32,8 +55,51 @@ export function WidgetGroupedList({ groups, compact, className, onRefreshPlugin,
     )
   }
 
+  const burningFast = collectBurningFastMetrics(groups)
+
   return (
     <div className={cn("space-y-2 motion-stagger", className)}>
+      {burningFast.length > 0 ? (
+        <section
+          aria-label="Burning Fast"
+          className="rounded-xl border border-red-500/35 bg-red-500/[0.04] overflow-hidden motion-card shadow-xs"
+        >
+          <header
+            className={cn(
+              "flex items-center gap-2 px-3 border-b border-red-500/20 bg-red-500/[0.07]",
+              compact ? "py-1.5" : "py-2",
+            )}
+          >
+            <Flame className="h-4 w-4 shrink-0 text-red-500" aria-hidden />
+            <h3 className={cn("font-semibold truncate flex-1", compact ? "text-sm" : "text-base")}>
+              Burning Fast
+            </h3>
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 tabular-nums shrink-0">
+              {burningFast.length}
+            </span>
+          </header>
+          <div className={cn("px-3 divide-y divide-border/40", compact ? "py-1" : "py-1.5")}>
+            {burningFast.map(({ group, metric }) => {
+              const providerLabel = group.instanceLabel
+                ? `${group.name} (${group.instanceLabel})`
+                : group.name
+              const rowData: WidgetData = {
+                ...metric,
+                label: `${providerLabel} · ${metric.label}`,
+              }
+              return (
+                <div
+                  key={`burning-${metric.metricId}`}
+                  className={onFocusProvider ? "cursor-pointer" : undefined}
+                  onClick={onFocusProvider ? () => onFocusProvider(group.pluginId) : undefined}
+                >
+                  <WidgetRow data={rowData} compact={compact} onRefreshPlugin={onRefreshPlugin} />
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ) : null}
       {groups.map((group, index) => (
         <ProviderCard
           key={group.pluginId}
