@@ -320,6 +320,5 @@ describe("formatDeficitText", () => {
     })
     expect(summary).toContain("Runs out ")
     expect(summary).toContain("early)")
-    expect(summary).toContain("33%/d now · target 6.8%/d")
   })
 })

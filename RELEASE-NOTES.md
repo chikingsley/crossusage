@@ -1,8 +1,6 @@
-## CrossUsage 1.6.3
+## CrossUsage 1.6.4
 
-- Removed fake rounded corners on Windows/Linux native windows for flush edge-to-edge rendering.
-- Fixed redundant base-account display names (`Codex (codex)`, `Antigravity CLI (antigravity-cli)`).
-- Cleaned up Modern UI by removing Polls tab/background polling, cluttered top Insights banner, and Cost/Total Spend card.
-- Filtered dead manifest-only metrics once live provider responses arrive and omitted blank placeholder rows.
-- Tightened early multi-day **Burning Fast** warm-up guard (min 24h / 15% elapsed and at least 20% used) so fresh Monday weekly windows do not trigger premature warnings.
-- Parallelized `crossusage-cli serve` refreshes and added `1 min` and `2 min` auto-update interval options.
+- Simplified **Burning Fast** sub-line to clear run-out forecast (`Runs out Wed 6:36 PM (2d 4h early)`) with rate comparison (`Pace 21%/day vs 12%/day safe target`) in tooltip.
+- Distributed `Resets in ...` cleanly to the right side of each progress sub-row with subtle row dividers so adjacent rows stay readable.
+- Made the top **Burning Fast** alert strip a compact single line per metric.
+- Auto-fitted the Windows Dashboard height on open/refresh so enabled cards fit cleanly without scrolling or awkward clipping.

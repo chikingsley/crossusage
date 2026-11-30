@@ -183,9 +183,20 @@ export function formatRatePerUnit(ratePct: number, unit: RateUnit): string {
 }
 
 export function formatPaceComparisonText(forecast: PaceForecast): string {
-  const nowRate = formatRatePerUnit(forecast.currentRatePctPerUnit, forecast.rateUnit)
-  const targetRate = formatRatePerUnit(forecast.safeTargetRatePctPerUnit, forecast.rateUnit)
-  return `${nowRate} now · target ${targetRate}`
+  const unitSuffix = forecast.rateUnit === "day" ? "%/day" : "%/hr"
+  const formatLong = (rate: number) => {
+    if (!Number.isFinite(rate) || rate <= 0) return `0${unitSuffix}`
+    if (rate < 0.1) return `<0.1${unitSuffix}`
+    if (rate < 10) {
+      const rounded = Math.round(rate * 10) / 10
+      const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+      return `${text}${unitSuffix}`
+    }
+    return `${Math.round(rate)}${unitSuffix}`
+  }
+  const nowRate = formatLong(forecast.currentRatePctPerUnit)
+  const targetRate = formatLong(forecast.safeTargetRatePctPerUnit)
+  return `Pace ${nowRate} vs ${targetRate} safe target`
 }
 
 export function formatBurningFastInlineSummary({
@@ -201,8 +212,7 @@ export function formatBurningFastInlineSummary({
   const when = formatProjectedExhaustLabel(forecast.projectedExhaustAtMs, nowMs, timeFormatMode)
   if (!when) return null
   const early = forecast.earlyByMs != null ? formatCompactDuration(forecast.earlyByMs) : null
-  const comparison = formatPaceComparisonText(forecast)
   return early
-    ? `Runs out ${when} (${early} early) · ${comparison}`
-    : `Runs out ${when} · ${comparison}`
+    ? `Runs out ${when} (${early} early)`
+    : `Runs out ${when}`
 }

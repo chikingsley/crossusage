@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { invoke, isTauri } from "@tauri-apps/api/core"
+import { LogicalSize, currentMonitor, getCurrentWindow } from "@tauri-apps/api/window"
 import { useTranslation } from "react-i18next"
 import { useShallow } from "zustand/react/shallow"
 import { LiquidGlassFilter } from "@/components/liquid-glass-filter"
@@ -212,6 +214,56 @@ export function ModernShell({
   )
 
   const panelMotionRef = useMotionPointer(!reduceAnimations)
+  const navRef = useRef<HTMLElement>(null)
+  const dashboardContentRef = useRef<HTMLDivElement>(null)
+  const footerRef = useRef<HTMLDivElement>(null)
+
+  const dashboardLayoutSignature = useMemo(
+    () =>
+      groups
+        .map(
+          (g) =>
+            `${g.pluginId}:${g.metrics.length}:${g.metrics.some((m) => Boolean(m.isBurningFast)) ? 1 : 0}`,
+        )
+        .join(",") +
+      "|" +
+      modernDensity,
+    [groups, modernDensity],
+  )
+
+  useEffect(() => {
+    if (!isTauri() || screen !== "dashboard" || groups.length === 0) return
+    let cancelled = false
+    const raf = window.requestAnimationFrame(() => {
+      void (async () => {
+        try {
+          const platform = await invoke<string>("get_platform")
+          if (cancelled || platform === "macos") return
+          const navH = navRef.current?.getBoundingClientRect().height ?? 44
+          const contentH = dashboardContentRef.current?.scrollHeight ?? 0
+          const footerH = footerRef.current?.getBoundingClientRect().height ?? 38
+          if (contentH <= 0) return
+          const desiredLogical = Math.ceil(navH + contentH + footerH + 22)
+          const monitor = await currentMonitor()
+          const scale = monitor?.scaleFactor || window.devicePixelRatio || 1
+          const maxLogical = monitor
+            ? Math.floor((monitor.size.height / scale) * 0.9)
+            : 820
+          const win = getCurrentWindow()
+          const inner = await win.innerSize()
+          const currentWidthLogical = Math.max(460, Math.round(inner.width / scale))
+          const targetHeightLogical = Math.max(380, Math.min(desiredLogical, maxLogical))
+          await win.setSize(new LogicalSize(currentWidthLogical, targetHeightLogical))
+        } catch {
+          // Ignore resize failures in headless/test environments
+        }
+      })()
+    })
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(raf)
+    }
+  }, [screen, groups.length, dashboardLayoutSignature])
 
   return (
     <div
@@ -225,6 +277,7 @@ export function ModernShell({
         data-ui-layout="modern"
       >
         <nav
+          ref={navRef}
           className="flex gap-1 px-3 pt-2 pb-1 border-b border-border/50"
           aria-label="Modern navigation"
         >
@@ -268,7 +321,11 @@ export function ModernShell({
             )}
           >
             {screen === "dashboard" ? (
-              <div key="dashboard" className="motion-view space-y-2 pb-2 motion-stagger">
+              <div
+                ref={dashboardContentRef}
+                key="dashboard"
+                className="motion-view space-y-2 pb-2 motion-stagger"
+              >
                 <WidgetGroupedList
                   groups={groups}
                   compact={compact}
@@ -319,17 +376,19 @@ export function ModernShell({
             ) : null}
           </div>
 
-          <PanelFooter
-            version={appVersion}
-            autoUpdateNextAt={autoUpdateNextAt}
-            updateStatus={updateStatus}
-            onUpdateInstall={onUpdateInstall}
-            onUpdateCheck={onUpdateCheck}
-            onRefreshAll={onRefreshAll}
-            showAbout={showAbout}
-            onShowAbout={() => setShowAbout(true)}
-            onCloseAbout={() => setShowAbout(false)}
-          />
+          <div ref={footerRef} className="shrink-0">
+            <PanelFooter
+              version={appVersion}
+              autoUpdateNextAt={autoUpdateNextAt}
+              updateStatus={updateStatus}
+              onUpdateInstall={onUpdateInstall}
+              onUpdateCheck={onUpdateCheck}
+              onRefreshAll={onRefreshAll}
+              showAbout={showAbout}
+              onShowAbout={() => setShowAbout(true)}
+              onCloseAbout={() => setShowAbout(false)}
+            />
+          </div>
         </div>
       </div>
     </div>

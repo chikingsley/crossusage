@@ -37,7 +37,9 @@ describe("WidgetRow", () => {
         data={meter({
           paceMarkerPercent: 28.5,
           isBurningFast: true,
-          burningFastSummary: "Runs out Mon 7:20 PM (3d 23h early) · 33%/d now · target 6.8%/d",
+          burningFastSummary: "Runs out Mon 7:20 PM (3d 23h early)",
+          paceComparisonText: "Pace 33%/day vs 6.8%/day safe target",
+          textSecondary: "Resets in 5d",
         })}
       />,
     )
@@ -45,7 +47,8 @@ describe("WidgetRow", () => {
     expect(marker).toBeTruthy()
     expect(marker?.style.left).toBe("28.5%")
     expect(screen.getByText("Burning fast")).toBeInTheDocument()
-    expect(screen.getByText("Runs out Mon 7:20 PM (3d 23h early) · 33%/d now · target 6.8%/d")).toBeInTheDocument()
+    expect(screen.getByText("Runs out Mon 7:20 PM (3d 23h early)")).toBeInTheDocument()
+    expect(screen.getByText("Resets in 5d")).toBeInTheDocument()
   })
 
   it("renders Use it or lose it badge when underutilized near reset", () => {

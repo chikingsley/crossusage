@@ -1,7 +1,11 @@
 import type { BarChartPoint, MetricLine } from "@/lib/plugin-types"
 import type { DisplayMode, ResetTimerDisplayMode, TimeFormatMode } from "@/lib/settings"
 import { calculatePaceForecast, calculatePaceStatus, type PaceStatus } from "@/lib/pace-status"
-import { formatBurningFastInlineSummary, formatRunsOutText } from "@/lib/pace-tooltip"
+import {
+  formatBurningFastInlineSummary,
+  formatPaceComparisonText,
+  formatRunsOutText,
+} from "@/lib/pace-tooltip"
 import { formatResetRelativeLabel } from "@/lib/reset-tooltip"
 import { isProgressLine } from "@/lib/primary-progress-line"
 import { clamp01, formatCountNumber } from "@/lib/utils"
@@ -28,6 +32,7 @@ export type WidgetData = {
   isUseItOrLoseIt?: boolean
   projectedExhaustAtMs?: number | null
   burningFastSummary?: string | null
+  paceComparisonText?: string | null
   isLimitReached: boolean
   barChartPoints?: BarChartPoint[]
   barChartNote?: string
@@ -135,6 +140,7 @@ export function resolveWidgetData(args: {
     let isUseItOrLoseIt = false
     let projectedExhaustAtMs: number | null = null
     let burningFastSummary: string | null = null
+    let paceComparisonText: string | null = null
     if (
       resetsAtMs != null &&
       Number.isFinite(resetsAtMs) &&
@@ -172,6 +178,9 @@ export function resolveWidgetData(args: {
             nowMs,
             timeFormatMode,
           })
+          paceComparisonText = forecast.isBurningFast
+            ? formatPaceComparisonText(forecast)
+            : null
         }
       }
     }
@@ -206,6 +215,7 @@ export function resolveWidgetData(args: {
       isUseItOrLoseIt,
       projectedExhaustAtMs,
       burningFastSummary,
+      paceComparisonText,
       isLimitReached: limit > 0 && used >= limit,
       color: line.color,
     }

@@ -222,7 +222,7 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
           : "translateX(-50%)"
 
   return (
-    <div className={cn(compact ? "py-1" : "py-1.5", className)}>
+    <div className={cn(compact ? "py-1.5" : "py-2", className)}>
       <div className={cn("flex items-center gap-1.5 mb-1", compact ? "text-xs" : "text-sm")}>
         <PaceDot data={data} />
         <span className="font-medium truncate flex-1">{data.label}</span>
@@ -259,15 +259,30 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
           />
         ) : null}
       </div>
-      {data.isBurningFast && data.burningFastSummary ? (
-        <p className={cn("font-medium text-red-600 dark:text-red-400 tabular-nums mt-0.5", compact ? "text-[10px]" : "text-xs")}>
-          {data.burningFastSummary}
-        </p>
-      ) : null}
-      {data.textSecondary ? (
-        <p className={cn("text-muted-foreground mt-0.5", compact ? "text-[10px]" : "text-xs")}>
-          {data.textSecondary}
-        </p>
+      {(data.isBurningFast && data.burningFastSummary) || data.textSecondary ? (
+        <div
+          className={cn(
+            "flex items-baseline justify-between gap-3 mt-1",
+            compact ? "text-[11px]" : "text-xs",
+          )}
+        >
+          <span
+            className={cn(
+              "min-w-0 truncate tabular-nums",
+              data.isBurningFast && data.burningFastSummary
+                ? "font-medium text-red-600 dark:text-red-400"
+                : "text-muted-foreground",
+            )}
+            title={data.paceComparisonText ?? data.burningFastSummary ?? undefined}
+          >
+            {data.isBurningFast && data.burningFastSummary ? data.burningFastSummary : ""}
+          </span>
+          {data.textSecondary ? (
+            <span className="text-muted-foreground tabular-nums shrink-0 text-right">
+              {data.textSecondary}
+            </span>
+          ) : null}
+        </div>
       ) : null}
     </div>
   )

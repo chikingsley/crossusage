@@ -78,23 +78,40 @@ export function WidgetGroupedList({ groups, compact, className, onRefreshPlugin,
               {burningFast.length}
             </span>
           </header>
-          <div className={cn("px-3 divide-y divide-border/40", compact ? "py-1" : "py-1.5")}>
+          <div className={cn("px-3 divide-y divide-red-500/15", compact ? "py-1" : "py-1.5")}>
             {burningFast.map(({ group, metric }) => {
               const providerLabel = group.instanceLabel
                 ? `${group.name} (${group.instanceLabel})`
                 : group.name
-              const rowData: WidgetData = {
-                ...metric,
-                label: `${providerLabel} · ${metric.label}`,
-              }
               return (
-                <div
+                <button
                   key={`burning-${metric.metricId}`}
-                  className={onFocusProvider ? "cursor-pointer" : undefined}
+                  type="button"
                   onClick={onFocusProvider ? () => onFocusProvider(group.pluginId) : undefined}
+                  title={metric.paceComparisonText ?? metric.burningFastSummary ?? undefined}
+                  className={cn(
+                    "w-full flex items-baseline justify-between gap-2 text-left py-1 rounded-sm",
+                    compact ? "text-xs" : "text-sm",
+                    onFocusProvider ? "cursor-pointer hover:bg-red-500/10" : "",
+                  )}
                 >
-                  <WidgetRow data={rowData} compact={compact} onRefreshPlugin={onRefreshPlugin} />
-                </div>
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-medium text-foreground">
+                      {providerLabel} · {metric.label}
+                    </span>
+                    {metric.burningFastSummary ? (
+                      <span className="text-red-600 dark:text-red-400 font-medium">
+                        {" · "}
+                        {metric.burningFastSummary}
+                      </span>
+                    ) : null}
+                  </span>
+                  {metric.textValue ? (
+                    <span className="tabular-nums font-medium shrink-0 text-foreground">
+                      {metric.textValue}
+                    </span>
+                  ) : null}
+                </button>
               )
             })}
           </div>
@@ -166,10 +183,12 @@ function ProviderCard({
           ) : null}
         </div>
       </header>
-      <div className={cn("px-3", compact ? "py-1" : "py-2")}>
-        {bounded.map((m) => (
-          <WidgetRow key={m.metricId} data={m} compact={compact} onRefreshPlugin={onRefreshPlugin} />
-        ))}
+      <div className={cn("px-3", compact ? "py-0.5" : "py-1")}>
+        <div className="divide-y divide-border/35">
+          {bounded.map((m) => (
+            <WidgetRow key={m.metricId} data={m} compact={compact} onRefreshPlugin={onRefreshPlugin} />
+          ))}
+        </div>
         {charts.map((m) => (
           <WidgetRow key={m.metricId} data={m} compact={compact} onRefreshPlugin={onRefreshPlugin} />
         ))}
