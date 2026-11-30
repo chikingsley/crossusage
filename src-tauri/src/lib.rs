@@ -14,6 +14,7 @@ use panel_windows as panel;
 mod local_http_api;
 mod log_path;
 mod os_diagnostics;
+mod remote_host;
 mod support_bundle;
 mod usage_alert_sound;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -844,12 +845,16 @@ async fn start_probe_batch(
     };
 
     let history_dir = app_data_dir.clone();
+    let remote_cfg = remote_host::load_config(&app_data_dir);
+    let remote_enabled = remote_cfg.is_enabled();
     let spawn_count = if to_run.is_empty() {
         if need_drain_worker {
             1
         } else {
             0
         }
+    } else if remote_enabled {
+        1
     } else {
         probe_worker_count(to_run.len())
     };
@@ -862,6 +867,18 @@ async fn start_probe_batch(
             to_run.len()
         );
     }
+
+    let requested_remote_ids: Vec<String> = if remote_enabled {
+        let mut ids = Vec::new();
+        for (_, account) in &to_run {
+            if !ids.iter().any(|x| x == &account.base_provider_id) {
+                ids.push(account.base_provider_id.clone());
+            }
+        }
+        ids
+    } else {
+        Vec::new()
+    };
 
     let probe_queue = Arc::new(Mutex::new(to_run.into_iter().collect::<VecDeque<_>>()));
 
@@ -879,8 +896,21 @@ async fn start_probe_batch(
         let version = app_version.clone();
         let queue = Arc::clone(&probe_queue);
         let queue_batch_id = batch_id.clone();
+        let worker_remote_cfg = remote_cfg.clone();
+        let worker_remote_ids = requested_remote_ids.clone();
 
         tauri::async_runtime::spawn_blocking(move || {
+            let remote_batch = if worker_remote_cfg.is_enabled() && !worker_remote_ids.is_empty()
+            {
+                Some(remote_host::fetch_remote_probes(
+                    &worker_remote_cfg,
+                    &worker_remote_ids,
+                    false,
+                ))
+            } else {
+                None
+            };
+
             loop {
                 let item = {
                     let mut queue = queue
@@ -889,12 +919,12 @@ async fn start_probe_batch(
                     queue.pop_front()
                 };
 
-                let (plugin, account_context, bid) = match item {
+                let (plugin, account_context, bid, use_remote) = match item {
                     Some((plugin, account_context)) => {
-                        (plugin, account_context, queue_batch_id.clone())
+                        (plugin, account_context, queue_batch_id.clone(), true)
                     }
                     None => match take_follow_up(None) {
-                        Some(pending) => (pending.plugin, pending.account, pending.batch_id),
+                        Some(pending) => (pending.plugin, pending.account, pending.batch_id, false),
                         None => break,
                     },
                 };
@@ -907,6 +937,11 @@ async fn start_probe_batch(
                     &bid,
                     plugin,
                     account_context,
+                    if use_remote {
+                        remote_batch.as_ref()
+                    } else {
+                        None
+                    },
                 );
             }
 
@@ -933,6 +968,7 @@ fn run_and_emit_probe(
     batch_id: &str,
     plugin: plugin_engine::manifest::LoadedPlugin,
     account_context: provider_accounts::ProviderAccountContext,
+    remote_batch: Option<&Result<HashMap<String, plugin_engine::runtime::PluginOutput>, String>>,
 ) {
     let plugin_id = account_context.instance_id.clone();
     let probe_display_name = if account_context.label.trim().is_empty() {
@@ -944,14 +980,42 @@ fn run_and_emit_probe(
             account_context.label.trim()
         )
     };
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        plugin_engine::runtime::run_probe_with_account(
+    let result = match remote_batch {
+        Some(Ok(map)) => {
+            if let Some(remote_out) = map.get(&account_context.base_provider_id) {
+                let mut out = remote_out.clone();
+                out.provider_id = plugin_id.clone();
+                out.display_name = probe_display_name.clone();
+                if out.icon_url.trim().is_empty() {
+                    out.icon_url = plugin.icon_data_url.clone();
+                }
+                Ok(out)
+            } else {
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    plugin_engine::runtime::run_probe_with_account(
+                        &plugin,
+                        data_dir,
+                        version,
+                        Some(account_context),
+                    )
+                }))
+            }
+        }
+        Some(Err(err)) => Ok(plugin_engine::runtime::probe_fault_output(
             &plugin,
-            data_dir,
-            version,
-            Some(account_context),
-        )
-    }));
+            &plugin_id,
+            &probe_display_name,
+            format!("Remote probe host unreachable: {}", err),
+        )),
+        None => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            plugin_engine::runtime::run_probe_with_account(
+                &plugin,
+                data_dir,
+                version,
+                Some(account_context),
+            )
+        })),
+    };
 
     match result {
         Ok(output) => {
@@ -1018,8 +1082,45 @@ fn run_and_emit_probe(
             &pending.batch_id,
             pending.plugin,
             pending.account,
+            None,
         );
     }
+}
+
+#[tauri::command]
+fn get_remote_host_config(
+    state: tauri::State<'_, Mutex<AppState>>,
+) -> Result<remote_host::RemoteHostConfig, String> {
+    let app_data_dir = state
+        .lock()
+        .map_err(|e| e.to_string())?
+        .app_data_dir
+        .clone();
+    Ok(remote_host::load_config(&app_data_dir))
+}
+
+#[tauri::command]
+fn set_remote_host_config(
+    state: tauri::State<'_, Mutex<AppState>>,
+    url: String,
+    token: String,
+) -> Result<remote_host::RemoteHostConfig, String> {
+    let app_data_dir = state
+        .lock()
+        .map_err(|e| e.to_string())?
+        .app_data_dir
+        .clone();
+    remote_host::save_config(&app_data_dir, &url, &token)
+}
+
+#[tauri::command]
+async fn test_remote_host_connection(
+    url: String,
+    token: String,
+) -> Result<remote_host::RemoteHostHealth, String> {
+    tauri::async_runtime::spawn_blocking(move || remote_host::test_connection(&url, &token))
+        .await
+        .map_err(|e| format!("Remote host test failed: {}", e))?
 }
 
 pub(crate) fn resolve_log_file_path(app_handle: &tauri::AppHandle) -> Result<String, String> {
@@ -1535,7 +1636,10 @@ pub fn run() {
             set_tray_hover_size,
             tray_hover_model,
             set_tray_restart_label,
-            update_global_shortcut
+            update_global_shortcut,
+            get_remote_host_config,
+            set_remote_host_config,
+            test_remote_host_connection
         ])
         .setup(|app| {
             #[cfg(target_os = "macos")]

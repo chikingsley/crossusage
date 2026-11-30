@@ -10,6 +10,7 @@ mod embedded_plugins;
 mod history;
 mod panic_hook;
 mod reset_display;
+mod serve;
 mod tui;
 
 use anyhow::{bail, Context, Result};
@@ -145,6 +146,20 @@ enum Commands {
         cooldown_sec: u64,
         #[arg(long)]
         log_file: Option<PathBuf>,
+        plugin_ids: Vec<String>,
+    },
+    /// Serve cached live probe JSON over HTTP for remote CrossUsage tray clients
+    Serve {
+        /// Socket address to bind (e.g. 127.0.0.1:6737 or a Tailscale IP:6737)
+        #[arg(long, default_value = "127.0.0.1:6737")]
+        bind: String,
+        /// Background refresh interval in seconds (minimum 30)
+        #[arg(long, default_value_t = 180)]
+        interval_sec: u64,
+        /// Optional bearer token (also reads CROSSUSAGE_SERVE_TOKEN env var)
+        #[arg(long)]
+        token: Option<String>,
+        /// Plugin ids to probe and serve (if empty, serves all discovered plugins)
         plugin_ids: Vec<String>,
     },
 }
@@ -378,6 +393,29 @@ fn sort_list_rows_by_id(rows: &mut Vec<ListUsageRow>) {
                 log_file: log_file.clone(),
                 plugin_ids: plugin_ids.clone(),
                 foreground: !child,
+            })?;
+        }
+        Some(Commands::Serve {
+            ref bind,
+            interval_sec,
+            ref token,
+            ref plugin_ids,
+        }) => {
+            apply_cli_log_policy(cli.verbose);
+            if plugins.is_empty() {
+                bail!(
+                    "No plugins discovered; nothing to serve.\n{}",
+                    cu_paths::plugins_empty_diagnostic(&resource_resolution)
+                );
+            }
+            serve::run(serve::ServeArgs {
+                app_data,
+                version,
+                plugins: Arc::clone(&plugins),
+                bind: bind.clone(),
+                interval_sec,
+                token: token.clone(),
+                plugin_ids: plugin_ids.clone(),
             })?;
         }
     }

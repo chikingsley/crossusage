@@ -715,6 +715,7 @@ function App() {
       onUIScaleChange: handleUIScaleChange,
       onShowAccountIdentityChange: handleShowAccountIdentityChange,
       onSetTrayReadout: handleSetTrayReadout,
+      onRefreshAll: handleRefreshAll,
       cursorRequestsLineAvailable,
     },
   }

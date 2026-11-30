@@ -886,6 +886,192 @@ function LocalApiSection() {
   );
 }
 
+type RemoteHostConfigDto = {
+  url: string;
+  token: string;
+};
+
+type RemoteHostHealthDto = {
+  ok: boolean;
+  version: string;
+  providers: string[];
+  cachedCount: number;
+  updatedAtMs?: number | null;
+};
+
+function RemoteProbeHostSection({ onRefreshAll }: { onRefreshAll?: () => void }) {
+  const [url, setUrl] = useState("");
+  const [token, setToken] = useState("");
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"test" | "save" | "clear" | null>(null);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let cancelled = false;
+    void invoke<RemoteHostConfigDto>("get_remote_host_config")
+      .then((cfg) => {
+        if (cancelled || !cfg) return;
+        setUrl(cfg.url ?? "");
+        setToken(cfg.token ?? "");
+      })
+      .catch((error) => {
+        console.error("Failed to load remote host config:", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleTest = async () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    if (!isTauri()) {
+      setErrorMsg("Remote probe host is only available in the desktop app.");
+      return;
+    }
+    setBusy("test");
+    try {
+      const health = await invoke<RemoteHostHealthDto>("test_remote_host_connection", {
+        url,
+        token,
+      });
+      const providerSummary =
+        health.providers.length > 0 ? health.providers.join(", ") : "none";
+      setStatusMsg(
+        `Connected: v${health.version}, ${health.providers.length} providers (${providerSummary}), ${health.cachedCount} cached`,
+      );
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleSave = async () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    if (!isTauri()) {
+      setErrorMsg("Remote probe host is only available in the desktop app.");
+      return;
+    }
+    setBusy("save");
+    try {
+      const saved = await invoke<RemoteHostConfigDto>("set_remote_host_config", {
+        url,
+        token,
+      });
+      setUrl(saved.url);
+      setToken(saved.token);
+      setStatusMsg(
+        saved.url
+          ? `Saved remote host ${saved.url}. Refreshing probes...`
+          : "Cleared remote host. Using local probes.",
+      );
+      onRefreshAll?.();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleClear = async () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    if (!isTauri()) {
+      setUrl("");
+      setToken("");
+      return;
+    }
+    setBusy("clear");
+    try {
+      await invoke<RemoteHostConfigDto>("set_remote_host_config", {
+        url: "",
+        token: "",
+      });
+      setUrl("");
+      setToken("");
+      setStatusMsg("Cleared remote host. Using local probes.");
+      onRefreshAll?.();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section>
+      <h3 className="text-lg font-semibold mb-0">Remote Probe Host</h3>
+      <p className="text-sm text-muted-foreground mb-2">
+        Mirror live quotas from another machine running{" "}
+        <code className="text-xs">crossusage-cli serve</code> over Tailscale or LAN.
+        Leave blank to probe locally.
+      </p>
+      <div className="bg-muted/50 rounded-lg p-3 space-y-2.5">
+        <label className="block space-y-1 text-xs text-muted-foreground">
+          <span>Remote URL</span>
+          <input
+            type="url"
+            className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-ring"
+            placeholder="http://100.64.0.10:6737"
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+          />
+        </label>
+        <label className="block space-y-1 text-xs text-muted-foreground">
+          <span>Bearer Token (optional)</span>
+          <input
+            type="password"
+            className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-ring"
+            placeholder="Leave blank if not required"
+            value={token}
+            onChange={(event) => setToken(event.target.value)}
+          />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy !== null}
+            onClick={() => void handleTest()}
+          >
+            {busy === "test" ? "Testing..." : "Test Connection"}
+          </Button>
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            disabled={busy !== null}
+            onClick={() => void handleSave()}
+          >
+            {busy === "save" ? "Saving..." : "Save Remote Host"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy !== null || (!url && !token)}
+            onClick={() => void handleClear()}
+          >
+            {busy === "clear" ? "Clearing..." : "Clear Remote Host"}
+          </Button>
+        </div>
+        {statusMsg ? (
+          <p className="text-xs text-emerald-700 dark:text-emerald-400">{statusMsg}</p>
+        ) : null}
+        {errorMsg ? (
+          <p className="text-xs text-destructive" role="alert">
+            {errorMsg}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 function UsageHistorySection() {
   const [persist, setPersist] = useState(false);
   const [retentionDays, setRetentionDays] = useState(DEFAULT_USAGE_HISTORY_RETENTION_DAYS);
@@ -1253,6 +1439,7 @@ interface SettingsPageProps {
   onShowAccountIdentityChange: (value: boolean) => void;
   cursorRequestsLineAvailable: boolean | null;
   onSetTrayReadout: (pluginId: string, lineLabel: string) => void;
+  onRefreshAll?: () => void;
   presentation?: "classic" | "modern";
 }
 
@@ -1315,6 +1502,7 @@ export function SettingsPage({
   onShowAccountIdentityChange,
   cursorRequestsLineAvailable,
   onSetTrayReadout,
+  onRefreshAll,
   presentation = "classic",
 }: SettingsPageProps) {
   const { t } = useTranslation();
@@ -2222,6 +2410,8 @@ export function SettingsPage({
       </>
       ) : null}
       {showModernSection("providers") ? (
+      <>
+      <RemoteProbeHostSection onRefreshAll={onRefreshAll} />
       <section>
         <h3 className="text-lg font-semibold mb-0">Plugins</h3>
         <p className="text-sm text-muted-foreground mb-2">
@@ -2281,6 +2471,7 @@ export function SettingsPage({
           </DndContext>
         </div>
       </section>
+      </>
       ) : null}
       <TrayReadoutDialog
         dialog={trayReadoutDialog}

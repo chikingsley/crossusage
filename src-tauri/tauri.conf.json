@@ -110,7 +110,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU1RUQwMzNGOTE5MDU0QjYKUldTMlZKQ1JQd1B0VmZra213ay83czZLWDhCTWFhazdVaHdQUFQ5eTU3MEVTdHlqb2IzUEdvSG4K",
       "endpoints": [
-        "https://github.com/barramee27/crossusage/releases/latest/download/latest.json"
+        "https://github.com/chikingsley/crossusage/releases/latest/download/latest.json"
       ]
     }
   }

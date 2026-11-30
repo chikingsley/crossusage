@@ -71,6 +71,7 @@ export type AppContentActionProps = {
   onUIScaleChange: (value: UIScale) => void
   onShowAccountIdentityChange: (value: boolean) => void
   onSetTrayReadout: (pluginId: string, lineLabel: string) => void
+  onRefreshAll?: () => void
   cursorRequestsLineAvailable: boolean | null
 }
 
@@ -118,6 +119,7 @@ export function AppContent({
   onUIScaleChange,
   onShowAccountIdentityChange,
   onSetTrayReadout,
+  onRefreshAll,
   cursorRequestsLineAvailable,
   viewOverride,
 }: AppContentProps) {
@@ -270,6 +272,7 @@ export function AppContent({
         showAccountIdentity={showAccountIdentity}
         onShowAccountIdentityChange={onShowAccountIdentityChange}
         onSetTrayReadout={onSetTrayReadout}
+        onRefreshAll={onRefreshAll}
         cursorRequestsLineAvailable={cursorRequestsLineAvailable}
         presentation={uiLayout === "modern" ? "modern" : "classic"}
       />
