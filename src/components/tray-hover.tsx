@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
+import { getRelativeLuminance } from "@/lib/color"
 import type { TrayHoverGroup } from "@/lib/tray-tooltip"
 
 type TrayHoverModel = {
@@ -63,23 +64,29 @@ export function TrayHoverApp() {
         <div className="text-sm text-muted-foreground">No usage yet</div>
       ) : (
         <div className="grid w-max max-w-full grid-cols-[minmax(0,max-content)_max-content] gap-x-3 gap-y-0.5">
-          {model.groups.map((group, index) => (
-            <div key={`${group.name}-${index}`} className="contents">
-              <div className={`col-span-2 flex items-center gap-2 text-sm font-semibold ${index === 0 ? "" : "mt-2"}`}>
-                <span
-                  className="size-2 shrink-0 rounded-full"
-                  style={{ background: group.color ?? "var(--muted-foreground)" }}
-                />
-                {group.name}
-              </div>
-              {group.items.map((item) => (
-                <div key={item.label} className="contents">
-                  <span className="min-w-0 break-words text-xs text-muted-foreground">{item.label}</span>
-                  <span className="whitespace-nowrap text-right text-xs tabular-nums">{item.caption}</span>
+          {model.groups.map((group, index) => {
+            const dotColor =
+              group.color && !(model.dark && getRelativeLuminance(group.color) < 0.15)
+                ? group.color
+                : "var(--muted-foreground)"
+            return (
+              <div key={`${group.name}-${index}`} className="contents">
+                <div className={`col-span-2 flex items-center gap-2 text-sm font-semibold ${index === 0 ? "" : "mt-2"}`}>
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ background: dotColor }}
+                  />
+                  {group.name}
                 </div>
-              ))}
-            </div>
-          ))}
+                {group.items.map((item) => (
+                  <div key={item.label} className="contents">
+                    <span className="min-w-0 break-words text-xs text-muted-foreground">{item.label}</span>
+                    <span className="whitespace-nowrap text-right text-xs tabular-nums">{item.caption}</span>
+                  </div>
+                ))}
+              </div>
+            )
+          })}
         </div>
       )}
     </div>

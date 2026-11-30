@@ -1713,4 +1713,65 @@ describe("App", () => {
       vi.useRealTimers()
     }
   })
+
+  it("includes all enabled providers in tray hover/tooltip even when pinnedMetricIds only lists one", async () => {
+    useModernLayoutStore.setState({
+      ...EMPTY_MODERN_LAYOUT,
+      hydrated: true,
+      initialized: true,
+      pinnedMetricIds: ["a::Session"],
+      providerOrder: ["a", "b"],
+    })
+    state.invokeMock.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_platform") return "macos"
+      if (cmd === "list_provider_accounts") return []
+      if (cmd === "list_plugins") {
+        return [
+          {
+            id: "a",
+            name: "Alpha",
+            iconUrl: "icon-a",
+            primaryCandidates: ["Session"],
+            lines: [{ type: "progress", label: "Session", scope: "overview" }],
+          },
+          {
+            id: "b",
+            name: "Beta",
+            iconUrl: "icon-b",
+            primaryCandidates: ["Weekly"],
+            lines: [{ type: "progress", label: "Weekly", scope: "overview" }],
+          },
+        ]
+      }
+      return null
+    })
+    state.loadPluginSettingsMock.mockResolvedValueOnce({ order: ["a", "b"], disabled: [] })
+
+    render(<App />)
+    await waitFor(() => expect(state.startBatchMock).toHaveBeenCalled())
+    await waitFor(() => expect(state.trayGetByIdMock).toHaveBeenCalled())
+
+    state.traySetTooltipMock.mockClear()
+    state.probeHandlers?.onResult({
+      providerId: "a",
+      displayName: "Alpha",
+      iconUrl: "icon-a",
+      lines: [{ type: "progress", label: "Session", used: 25, limit: 100, format: { kind: "percent" } }],
+    })
+    state.probeHandlers?.onResult({
+      providerId: "b",
+      displayName: "Beta",
+      iconUrl: "icon-b",
+      lines: [{ type: "progress", label: "Weekly", used: 40, limit: 100, format: { kind: "percent" } }],
+    })
+
+    await waitFor(
+      () => {
+        const calls = state.traySetTooltipMock.mock.calls.map((c) => String(c[0] ?? ""))
+        const matched = calls.find((tip) => tip.includes("Alpha") && tip.includes("Beta"))
+        expect(matched).toBeTruthy()
+      },
+      { timeout: 3000 },
+    )
+  })
 })

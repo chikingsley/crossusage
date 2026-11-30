@@ -11,7 +11,7 @@ import { parseMetricId } from "@/lib/metric-id"
 import { getTrayForegroundHex, renderTrayBarsIcon, type TrayProviderIcon } from "@/lib/tray-bars-icon"
 import { getTrayIconSizePx } from "@/lib/tray-icon-size"
 import { formatTrayIssuesAppendage } from "@/lib/tray-health"
-import type { TrayPrimaryBar } from "@/lib/tray-primary-progress"
+import { getTrayPrimaryBars, type TrayPrimaryBar } from "@/lib/tray-primary-progress"
 import { pickTrayProviderId } from "@/lib/tray-provider-id"
 import { buildTrayHoverGroups, formatTrayItemCaption, formatTrayTooltip, trayHoverAppearance } from "@/lib/tray-tooltip"
 import { formatTopTrayInsightLine } from "@/lib/usage-insights"
@@ -286,8 +286,7 @@ export function useTrayIcon({
       const nextActiveView = activeViewRef.current
       const activeProviderId =
         nextActiveView !== "home" &&
-        nextActiveView !== "settings" &&
-        nextActiveView !== "polls"
+        nextActiveView !== "settings"
           ? nextActiveView
           : null
 
@@ -365,8 +364,7 @@ export function useTrayIcon({
         isSameTraySettingsPreview(prev, nextPreview) ? prev : nextPreview
       )
 
-      const tooltipBars = resolveTrayBarsForLayout({
-        pinnedMetricIds: pinnedMetricIdsRef.current,
+      const tooltipBars = getTrayPrimaryBars({
         pluginsMeta: pluginsMetaRef.current,
         pluginSettings: currentSettings,
         pluginStates: pluginStatesRef.current,

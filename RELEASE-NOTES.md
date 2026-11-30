@@ -1,4 +1,4 @@
-## CrossUsage 1.6.10
+## CrossUsage 1.6.11
 
-- Turned CrossUsage on Windows into a frameless tray flyout pinned to the bottom-right corner above the taskbar (auto-hides on blur/Escape and stays anchored on resize).
-- Cleaned up removed Polls and Total Spend code/tests and eliminated stale mock warnings across the test suite.
+- Fixed the Windows tray hover popup (`TrayHoverApp`) and tray tooltip so they always display all enabled providers' active meters instead of getting restricted to a single stale `pinnedMetricIds` entry, and guarded dark provider brand colors on dark hover cards.
+- Removed the remaining 18 unreachable Classic-era source files and their unused tests (`DEAD_UNREACHABLE: 0`).
