@@ -13,6 +13,7 @@
   // Rate-limit state persisted across probe() calls (module scope survives re-invocations).
   const MIN_USAGE_FETCH_INTERVAL_MS = 5 * 60 * 1000  // never poll more than once per 5 min
   const DEFAULT_RATE_LIMIT_BACKOFF_MS = 5 * 60 * 1000 // fallback when no Retry-After header
+  const MAX_RETRY_AFTER_SECONDS = 60 * 60 // cap Retry-After backoff at 1 hour (#1505)
   const RESET_GRANTS_CHECK_INTERVAL_MS = 60 * 60 * 1000 // ask for cedar_ember at most once per hour (#1367)
   let rateLimitedUntilMs = 0  // epoch ms; 0 = not rate-limited
   let lastUsageFetchMs = 0    // epoch ms of the most-recent API attempt
@@ -611,11 +612,15 @@
     if (resetGrantsCheckedAtMs > 0 && nowMs - resetGrantsCheckedAtMs < RESET_GRANTS_CHECK_INTERVAL_MS) {
       return cachedResetGrantsBlock
     }
-    resetGrantsCheckedAtMs = nowMs
     try {
       const resp = fetchResetGrants(ctx, accessToken)
-      if (!resp || resp.status < 200 || resp.status >= 300) {
-        ctx.host.log.warn("reset grants lookup failed; retrying in an hour: status=" + String(resp && resp.status))
+      if (!resp || resp.status >= 500) {
+        ctx.host.log.warn("reset grants lookup failed transiently: status=" + String(resp && resp.status))
+        return cachedResetGrantsBlock
+      }
+      resetGrantsCheckedAtMs = nowMs
+      if (resp.status < 200 || resp.status >= 300) {
+        ctx.host.log.warn("reset grants lookup failed; retrying in an hour: status=" + String(resp.status))
         return cachedResetGrantsBlock
       }
       const parsed = ctx.util.tryParseJson(resp.bodyText)
@@ -624,7 +629,7 @@
           ? parsed.cedar_ember
           : null
     } catch (e) {
-      ctx.host.log.warn("reset grants lookup failed; retrying in an hour: " + String(e))
+      ctx.host.log.warn("reset grants lookup failed: " + String(e))
     }
     return cachedResetGrantsBlock
   }
@@ -649,6 +654,7 @@
     if (!raw) return null
     const basePlan = ctx.fmt.planLabel(raw)
     if (!basePlan) return null
+    if (basePlan === "Ultra") return "Ultra"
     let tierSuffix = ""
     const rlt = String(rateLimitTier || "")
     const tierMatch = rlt.match(/(\d+)x/)
@@ -699,11 +705,11 @@
     // Retry-After can be a delay-seconds or HTTP-date (RFC 7231).
     // 0 means "retry immediately" — return 0 as a valid value.
     const seconds = parseInt(str, 10)
-    if (Number.isFinite(seconds) && seconds >= 0) return seconds
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(MAX_RETRY_AFTER_SECONDS, seconds)
     const dateMs = Date.parse(str)
     if (Number.isFinite(dateMs)) {
       const delay = Math.ceil((dateMs - Date.now()) / 1000)
-      return delay > 0 ? delay : 0
+      return delay > 0 ? Math.min(MAX_RETRY_AFTER_SECONDS, delay) : 0
     }
     return null
   }
@@ -1351,15 +1357,19 @@
       if (data.extra_usage && data.extra_usage.is_enabled) {
         const used = data.extra_usage.used_credits
         const limit = data.extra_usage.monthly_limit
+        const extraLabel =
+          typeof plan === "string" && plan.indexOf("Enterprise") === 0
+            ? "Spend"
+            : "Extra usage spent"
         if (typeof used === "number" && typeof limit === "number" && limit > 0) {
           lines.push(ctx.line.progress({
-            label: "Extra usage spent",
+            label: extraLabel,
             used: ctx.fmt.dollars(used),
             limit: ctx.fmt.dollars(limit),
             format: { kind: "dollars" }
           }))
         } else if (typeof used === "number" && used > 0) {
-          lines.push(ctx.line.text({ label: "Extra usage spent", value: "$" + String(ctx.fmt.dollars(used)) }))
+          lines.push(ctx.line.text({ label: extraLabel, value: "$" + String(ctx.fmt.dollars(used)) }))
         }
       }
     }

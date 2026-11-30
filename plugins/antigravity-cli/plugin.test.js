@@ -513,4 +513,66 @@ describe("antigravity-cli plugin", () => {
       "Weekly — Claude and GPT Models",
     ])
   })
+
+  it("falls back to ~/.gemini/antigravity-cli/antigravity-oauth-token when keychain misses", async () => {
+    const ctx = makeCtx()
+    ctx.host.fs.exists = vi.fn((p) => p === "~/.gemini/antigravity-cli/antigravity-oauth-token")
+    ctx.host.fs.readText = vi.fn((p) => {
+      if (p === "~/.gemini/antigravity-cli/antigravity-oauth-token") {
+        return JSON.stringify({
+          token: {
+            access_token: "file-access-token",
+            refresh_token: "file-refresh-token",
+            expiry: new Date(Date.now() + 3600_000).toISOString(),
+          },
+        })
+      }
+      return null
+    })
+    mockResponses(ctx, {
+      [RETRIEVE_QUOTA_SUMMARY_URL]: (opts) => {
+        expect(opts.headers.Authorization).toBe("Bearer file-access-token")
+        return json(200, makeQuotaSummaryResponse())
+      },
+    })
+
+    const plugin = await loadPlugin()
+    const result = plugin.probe(ctx)
+    expect(result.lines.map((line) => line.label)).toEqual([
+      "Session",
+      "Weekly",
+      "Session — Claude and GPT Models",
+      "Weekly — Claude and GPT Models",
+    ])
+  })
+
+  it("parses Argon Weekly from Gemini 4 Argon group before 3p buckets", async () => {
+    const ctx = makeCtx()
+    setKeychain(ctx, "Bearer raw-token")
+    const summary = makeQuotaSummaryResponse()
+    summary.groups.push({
+      displayName: "Gemini 4 Argon",
+      buckets: [
+        { bucketId: "argon-weekly", window: "weekly", remainingFraction: 0.72, resetTime: "2026-12-06T00:00:00Z" },
+      ],
+    })
+    mockResponses(ctx, {
+      [RETRIEVE_QUOTA_SUMMARY_URL]: () => json(200, summary),
+    })
+
+    const plugin = await loadPlugin()
+    const result = plugin.probe(ctx)
+    expect(result.lines.map((line) => line.label)).toEqual([
+      "Session",
+      "Weekly",
+      "Argon Weekly",
+      "Session — Claude and GPT Models",
+      "Weekly — Claude and GPT Models",
+    ])
+    expect(result.lines.find((l) => l.label === "Argon Weekly")).toMatchObject({
+      used: 28,
+      limit: 100,
+      periodDurationMs: 604800000,
+    })
+  })
 })

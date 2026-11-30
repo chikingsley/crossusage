@@ -2434,5 +2434,52 @@ describe("claude plugin", () => {
         vi.useRealTimers()
       }
     })
+
+    it("caps Retry-After backoff at 1 hour (#1505)", async () => {
+      const ctx = makeCtx()
+      ctx.host.fs.readText = () => JSON.stringify({ claudeAiOauth: { accessToken: "token" } })
+      ctx.host.fs.exists = () => true
+      ctx.host.http.request.mockReturnValue({
+        status: 429,
+        bodyText: "",
+        headers: { "Retry-After": "9999999" },
+      })
+      const plugin = await loadPlugin()
+      const result = plugin.probe(ctx)
+      const noteLine = result.lines.find((l) => l.label === "Note")
+      expect(noteLine?.value).toContain("60m")
+    })
+
+    it("titles Enterprise extra usage row as Spend (#1592)", async () => {
+      const ctx = makeCtx()
+      ctx.host.fs.exists = () => true
+      ctx.host.fs.readText = () =>
+        JSON.stringify({
+          claudeAiOauth: {
+            accessToken: "token",
+            subscriptionType: "enterprise",
+          },
+        })
+      ctx.host.http.request.mockImplementation((opts) => {
+        const url = String(opts.url || "")
+        if (url.includes("/api/oauth/usage")) {
+          return {
+            status: 200,
+            bodyText: JSON.stringify({
+              five_hour: { utilization: 10, resets_at: "2099-01-01T00:00:00.000Z" },
+              extra_usage: { is_enabled: true, used_credits: 500, monthly_limit: 2000 },
+            }),
+          }
+        }
+        return { status: 200, bodyText: "{}" }
+      })
+      const plugin = await loadPlugin()
+      const result = plugin.probe(ctx)
+      expect(result.plan).toBe("Enterprise")
+      expect(result.lines.find((l) => l.label === "Spend")).toMatchObject({
+        used: 5,
+        limit: 20,
+      })
+    })
   })
 })

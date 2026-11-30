@@ -555,4 +555,16 @@ mod tests {
         );
         assert!((short - flat_cost(1_000, 1.0) - flat_cost(1_000, 2.0)).abs() < 1e-9);
     }
+
+    #[test]
+    fn resolves_gemini_4_argon_rates_and_aliases() {
+        let p = ModelPricing::from_bundled();
+        let slug = p.resolve("gemini-4-argon-high").expect("argon slug");
+        let label = p
+            .resolve("Gemini 4 Argon (High)")
+            .expect("argon display label");
+        assert!((slug.input_per_million - 2.0).abs() < 1e-9);
+        assert!((slug.output_per_million - 10.0).abs() < 1e-9);
+        assert!((label.cache_read_per_million - 0.1).abs() < 1e-9);
+    }
 }

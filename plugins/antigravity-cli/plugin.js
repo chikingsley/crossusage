@@ -3,6 +3,10 @@
   const CLI_STATE_DIR = "~/.gemini/antigravity-cli"
   const KEYCHAIN_SERVICE = "gemini"
   const KEYCHAIN_ACCOUNT = "antigravity"
+  const TOKEN_FALLBACK_FILES = [
+    "~/.gemini/antigravity-cli/antigravity-oauth-token",
+    "~/.gemini/jetski-standalone-oauth-token",
+  ]
   const LOGIN_MESSAGE = "Not logged in. Run `agy` and complete Google sign-in first."
   const SESSION_EXPIRED_MESSAGE =
     "Google sign-in expired. Run `agy` and complete Google sign-in again."
@@ -30,6 +34,8 @@
     { bucketId: "3p-5h", label: "Session \u2014 Claude and GPT Models", periodMs: QUOTA_PERIOD_MS },
     { bucketId: "3p-weekly", label: "Weekly \u2014 Claude and GPT Models", periodMs: QUOTA_WEEKLY_MS },
   ]
+  const ARGON_GROUP_NAME = "Gemini 4 Argon"
+  const ARGON_WEEKLY_LABEL = "Argon Weekly"
 
   const IDE_METADATA = {
     ideType: "IDE_UNSPECIFIED",
@@ -68,6 +74,37 @@
       ctx.host.log.info("antigravity-cli service keychain read failed: " + String(e))
       return null
     }
+  }
+
+  function readTokenFallbackFile(ctx) {
+    if (!ctx.host.fs || typeof ctx.host.fs.exists !== "function" || typeof ctx.host.fs.readText !== "function") {
+      return null
+    }
+    for (var i = 0; i < TOKEN_FALLBACK_FILES.length; i += 1) {
+      var filePath = TOKEN_FALLBACK_FILES[i]
+      try {
+        if (!ctx.host.fs.exists(filePath)) continue
+        var text = ctx.host.fs.readText(filePath)
+        if (text && trimString(text)) {
+          return { raw: text, filePath: filePath }
+        }
+      } catch (e) {
+        ctx.host.log.info("antigravity-cli token file read failed (" + filePath + "): " + String(e))
+      }
+    }
+    return null
+  }
+
+  function readAuthMaterial(ctx) {
+    var keychainRaw = readKeychainValue(ctx)
+    if (keychainRaw && trimString(keychainRaw)) {
+      return { raw: keychainRaw, sourceFile: null }
+    }
+    var fallback = readTokenFallbackFile(ctx)
+    if (fallback) {
+      return { raw: fallback.raw, sourceFile: fallback.filePath }
+    }
+    return { raw: null, sourceFile: null }
   }
 
   function unwrapKeychainText(ctx, raw) {
@@ -200,6 +237,15 @@
     }
   }
 
+  function writeTokenFallbackFile(ctx, filePath, serialized) {
+    if (!filePath || !ctx.host.fs || typeof ctx.host.fs.writeText !== "function") return
+    try {
+      ctx.host.fs.writeText(filePath, serialized)
+    } catch (e) {
+      ctx.host.log.warn("antigravity-cli token file write failed (" + filePath + "): " + String(e))
+    }
+  }
+
   function mergeRefreshedToken(parsed, accessToken, expiresInSeconds) {
     var root = parsed && typeof parsed === "object" ? parsed : {}
     var token =
@@ -213,7 +259,7 @@
     return root
   }
 
-  function refreshAccessToken(ctx, refreshTokenValue, parsed) {
+  function refreshAccessToken(ctx, refreshTokenValue, parsed, sourceFile) {
     if (!refreshTokenValue) return null
     ctx.host.log.info("antigravity-cli attempting Google OAuth token refresh")
     var resp
@@ -251,7 +297,12 @@
     var expiresIn = typeof body.expires_in === "number" ? body.expires_in : 3600
     if (parsed && typeof parsed === "object") {
       var merged = mergeRefreshedToken(parsed, accessToken, expiresIn)
-      writeKeychainAuth(ctx, JSON.stringify(merged))
+      var serialized = JSON.stringify(merged)
+      if (sourceFile) {
+        writeTokenFallbackFile(ctx, sourceFile, serialized)
+      } else {
+        writeKeychainAuth(ctx, serialized)
+      }
     }
     return accessToken
   }
@@ -264,13 +315,14 @@
         return injected.accessToken
       }
       if (injected.refreshToken) {
-        var refreshedFromAccount = refreshAccessToken(ctx, injected.refreshToken, null)
+        var refreshedFromAccount = refreshAccessToken(ctx, injected.refreshToken, null, null)
         if (refreshedFromAccount) return refreshedFromAccount
       }
       throw SESSION_EXPIRED_MESSAGE
     }
 
-    var raw = readKeychainValue(ctx)
+    var auth = readAuthMaterial(ctx)
+    var raw = auth.raw
     var payload = parseKeychainPayload(ctx, raw)
     var parsed = payload.parsed
     var accessToken = extractAccessToken(ctx, raw)
@@ -280,7 +332,7 @@
     if (accessToken && !isAccessTokenExpired(expiryMs)) return accessToken
 
     if (refreshToken) {
-      var refreshed = refreshAccessToken(ctx, refreshToken, parsed)
+      var refreshed = refreshAccessToken(ctx, refreshToken, parsed, auth.sourceFile)
       if (refreshed) return refreshed
     }
 
@@ -395,11 +447,11 @@
     return function onAuthFailure() {
       if (authState.retried) return null
       authState.retried = true
-      var raw = readKeychainValue(ctx)
-      var payload = parseKeychainPayload(ctx, raw)
+      var auth = readAuthMaterial(ctx)
+      var payload = parseKeychainPayload(ctx, auth.raw)
       var refreshToken = readRefreshToken(payload.parsed)
       if (!refreshToken) return null
-      var refreshed = refreshAccessToken(ctx, refreshToken, payload.parsed)
+      var refreshed = refreshAccessToken(ctx, refreshToken, payload.parsed, auth.sourceFile)
       if (refreshed) {
         authState.token = refreshed
         return refreshed
@@ -422,6 +474,51 @@
     return null
   }
 
+  function isKnownSummaryBucket(id) {
+    for (var i = 0; i < SUMMARY_BUCKETS.length; i += 1) {
+      if (SUMMARY_BUCKETS[i].bucketId === id) return true
+    }
+    return false
+  }
+
+  function parseArgonWeeklyLine(ctx, groups) {
+    var argonGroups = []
+    for (var i = 0; i < groups.length; i += 1) {
+      if (groups[i] && groups[i].displayName === ARGON_GROUP_NAME) {
+        argonGroups.push(groups[i])
+      }
+    }
+    if (argonGroups.length === 0) return null
+    var buckets = []
+    for (var gi = 0; gi < argonGroups.length; gi += 1) {
+      var groupBuckets = argonGroups[gi] && argonGroups[gi].buckets
+      if (!Array.isArray(groupBuckets)) continue
+      for (var bi = 0; bi < groupBuckets.length; bi += 1) {
+        var b = groupBuckets[bi]
+        if (b && typeof b === "object") buckets.push(b)
+      }
+    }
+    var weekly = []
+    for (var wi = 0; wi < buckets.length; wi += 1) {
+      if (buckets[wi].window === "weekly") weekly.push(buckets[wi])
+    }
+    if (weekly.length !== 1) return null
+    var bucket = weekly[0]
+    var id = typeof bucket.bucketId === "string" ? bucket.bucketId.trim() : ""
+    if (!id || isKnownSummaryBucket(id)) return null
+    if (bucket.disabled !== undefined && bucket.disabled !== null && typeof bucket.disabled !== "boolean") {
+      return null
+    }
+    if (bucket.disabled === true) return null
+    var remaining = bucket.remainingFraction
+    if (typeof remaining !== "number" || !Number.isFinite(remaining)) return null
+    return lineForBucket(ctx, ARGON_WEEKLY_LABEL, {
+      remainingFraction: remaining,
+      resetTime: bucket.resetTime || null,
+      periodMs: QUOTA_WEEKLY_MS,
+    })
+  }
+
   function parseQuotaSummary(ctx, data) {
     if (!data || typeof data !== "object") return null
     var groups = (data.response && data.response.groups) || data.groups
@@ -429,6 +526,7 @@
 
     var byBucketId = {}
     for (var gi = 0; gi < groups.length; gi += 1) {
+      if (groups[gi] && groups[gi].displayName === ARGON_GROUP_NAME) continue
       var buckets = groups[gi] && groups[gi].buckets
       if (!Array.isArray(buckets)) continue
       for (var bi = 0; bi < buckets.length; bi += 1) {
@@ -459,6 +557,20 @@
     for (var i = 0; i < SUMMARY_BUCKETS.length; i += 1) {
       var entry = byBucketId[SUMMARY_BUCKETS[i].bucketId]
       if (entry) lines.push(lineForBucket(ctx, entry.label, entry))
+    }
+    var argonLine = parseArgonWeeklyLine(ctx, groups)
+    if (argonLine) {
+      var insertIdx = lines.length
+      for (var li = 0; li < lines.length; li += 1) {
+        if (
+          lines[li].label === "Session \u2014 Claude and GPT Models" ||
+          lines[li].label === "Weekly \u2014 Claude and GPT Models"
+        ) {
+          insertIdx = li
+          break
+        }
+      }
+      lines.splice(insertIdx, 0, argonLine)
     }
     return lines
   }

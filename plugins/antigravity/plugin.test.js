@@ -1972,4 +1972,46 @@ describe("antigravity plugin", () => {
       "Weekly — Claude and GPT Models",
     ])
   })
+
+  it("falls back to ~/.gemini/jetski-standalone-oauth-token and parses Argon Weekly", async () => {
+    const ctx = makeCtx()
+    ctx.host.ls.discover.mockReturnValue(null)
+    ctx.host.fs.exists = vi.fn((p) => p === "~/.gemini/jetski-standalone-oauth-token")
+    ctx.host.fs.readText = vi.fn((p) => {
+      if (p === "~/.gemini/jetski-standalone-oauth-token") {
+        return JSON.stringify({
+          token: {
+            access_token: "ya29.jetski",
+            refresh_token: "1//jetski-refresh",
+          },
+        })
+      }
+      return null
+    })
+    ctx.host.http.request.mockImplementation((opts) => {
+      if (String(opts.url).includes("retrieveUserQuotaSummary")) {
+        expect(opts.headers.Authorization).toBe("Bearer ya29.jetski")
+        const body = makeQuotaSummaryResponse()
+        body.groups.push({
+          displayName: "Gemini 4 Argon",
+          buckets: [
+            { bucketId: "argon-weekly", window: "weekly", remainingFraction: 0.4, resetTime: "2026-12-06T00:00:00Z" },
+          ],
+        })
+        return { status: 200, bodyText: JSON.stringify(body) }
+      }
+      return { status: 500, bodyText: "" }
+    })
+
+    const plugin = await loadPlugin()
+    const result = plugin.probe(ctx)
+    expect(result.lines.map((l) => l.label)).toEqual([
+      "Session",
+      "Weekly",
+      "Argon Weekly",
+      "Session — Claude and GPT Models",
+      "Weekly — Claude and GPT Models",
+    ])
+    expect(result.lines.find((l) => l.label === "Argon Weekly")?.used).toBe(60)
+  })
 })

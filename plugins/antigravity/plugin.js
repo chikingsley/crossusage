@@ -10,6 +10,10 @@
   ]
   var AGY_KEYCHAIN_SERVICE = "gemini"
   var AGY_KEYCHAIN_ACCOUNT = "antigravity"
+  var AGY_TOKEN_FALLBACK_FILES = [
+    "~/.gemini/antigravity-cli/antigravity-oauth-token",
+    "~/.gemini/jetski-standalone-oauth-token",
+  ]
   var CLOUD_CODE_URLS = [
     "https://daily-cloudcode-pa.googleapis.com",
     "https://cloudcode-pa.googleapis.com",
@@ -354,22 +358,44 @@
     return extractAgyRefreshTokenFromObject(ctx.util.tryParseJson(text))
   }
 
-  function loadAgyKeychainTokens(ctx) {
-    if (!ctx.host.keychain || typeof ctx.host.keychain.readGenericPassword !== "function") {
+  function loadAgyFileTokens(ctx) {
+    if (!ctx.host.fs || typeof ctx.host.fs.exists !== "function" || typeof ctx.host.fs.readText !== "function") {
       return null
     }
-    try {
-      var raw = ctx.host.keychain.readGenericPassword(AGY_KEYCHAIN_SERVICE, AGY_KEYCHAIN_ACCOUNT)
-      var accessToken = extractAgyAccessToken(ctx, raw)
-      if (!accessToken) return null
-      return {
-        accessToken: accessToken,
-        refreshToken: extractAgyRefreshToken(ctx, raw),
+    for (var i = 0; i < AGY_TOKEN_FALLBACK_FILES.length; i++) {
+      var filePath = AGY_TOKEN_FALLBACK_FILES[i]
+      try {
+        if (!ctx.host.fs.exists(filePath)) continue
+        var raw = ctx.host.fs.readText(filePath)
+        var accessToken = extractAgyAccessToken(ctx, raw)
+        if (!accessToken) continue
+        return {
+          accessToken: accessToken,
+          refreshToken: extractAgyRefreshToken(ctx, raw),
+        }
+      } catch (e) {
+        ctx.host.log.info("agy token file read failed (" + filePath + "): " + String(e))
       }
-    } catch (e) {
-      ctx.host.log.info("agy keychain read failed: " + String(e))
-      return null
     }
+    return null
+  }
+
+  function loadAgyKeychainTokens(ctx) {
+    if (ctx.host.keychain && typeof ctx.host.keychain.readGenericPassword === "function") {
+      try {
+        var raw = ctx.host.keychain.readGenericPassword(AGY_KEYCHAIN_SERVICE, AGY_KEYCHAIN_ACCOUNT)
+        var accessToken = extractAgyAccessToken(ctx, raw)
+        if (accessToken) {
+          return {
+            accessToken: accessToken,
+            refreshToken: extractAgyRefreshToken(ctx, raw),
+          }
+        }
+      } catch (e) {
+        ctx.host.log.info("agy keychain read failed: " + String(e))
+      }
+    }
+    return loadAgyFileTokens(ctx)
   }
 
   // --- LS discovery ---
@@ -486,6 +512,61 @@
     { bucketId: "3p-5h", label: "Session \u2014 Claude and GPT Models", periodMs: QUOTA_PERIOD_MS },
     { bucketId: "3p-weekly", label: "Weekly \u2014 Claude and GPT Models", periodMs: QUOTA_WEEKLY_MS },
   ]
+  var ARGON_GROUP_NAME = "Gemini 4 Argon"
+  var ARGON_WEEKLY_LABEL = "Argon Weekly"
+
+  function isKnownSummaryBucket(id) {
+    for (var i = 0; i < SUMMARY_BUCKETS.length; i++) {
+      if (SUMMARY_BUCKETS[i].bucketId === id) return true
+    }
+    return false
+  }
+
+  function isArgonModel(label, modelId) {
+    if (modelId === "MODEL_PLACEHOLDER_M421") return true
+    var candidates = [label || "", modelId || ""]
+    for (var i = 0; i < candidates.length; i++) {
+      var normalized = String(candidates[i]).toLowerCase().replace(/\s+/g, "-")
+      if (normalized === "gemini-4-argon" || normalized.indexOf("gemini-4-argon-") === 0) {
+        return true
+      }
+    }
+    return false
+  }
+
+  function parseArgonWeeklyLine(ctx, groups) {
+    var argonGroups = []
+    for (var i = 0; i < groups.length; i++) {
+      if (groups[i] && groups[i].displayName === ARGON_GROUP_NAME) {
+        argonGroups.push(groups[i])
+      }
+    }
+    if (argonGroups.length === 0) return null
+    var buckets = []
+    for (var gi = 0; gi < argonGroups.length; gi++) {
+      var groupBuckets = argonGroups[gi] && argonGroups[gi].buckets
+      if (!Array.isArray(groupBuckets)) continue
+      for (var bi = 0; bi < groupBuckets.length; bi++) {
+        var b = groupBuckets[bi]
+        if (b && typeof b === "object") buckets.push(b)
+      }
+    }
+    var weekly = []
+    for (var wi = 0; wi < buckets.length; wi++) {
+      if (buckets[wi].window === "weekly") weekly.push(buckets[wi])
+    }
+    if (weekly.length !== 1) return null
+    var bucket = weekly[0]
+    var id = typeof bucket.bucketId === "string" ? bucket.bucketId.trim() : ""
+    if (!id || isKnownSummaryBucket(id)) return null
+    if (bucket.disabled !== undefined && bucket.disabled !== null && typeof bucket.disabled !== "boolean") {
+      return null
+    }
+    if (bucket.disabled === true) return null
+    var frac = bucket.remainingFraction
+    if (typeof frac !== "number" || !Number.isFinite(frac)) return null
+    return modelLine(ctx, ARGON_WEEKLY_LABEL, frac, bucket.resetTime || undefined, QUOTA_WEEKLY_MS)
+  }
 
   function modelLine(ctx, label, remainingFraction, resetTime, periodMs) {
     var duration = typeof periodMs === "number" ? periodMs : QUOTA_PERIOD_MS
@@ -509,6 +590,7 @@
 
     var pooled = {}
     for (var gi = 0; gi < groups.length; gi++) {
+      if (groups[gi] && groups[gi].displayName === ARGON_GROUP_NAME) continue
       var buckets = groups[gi] && groups[gi].buckets
       if (!Array.isArray(buckets)) continue
       for (var bi = 0; bi < buckets.length; bi++) {
@@ -541,6 +623,20 @@
       if (!entry) continue
       lines.push(modelLine(ctx, entry.label, entry.fraction, entry.resetTime, entry.periodMs))
     }
+    var argonLine = parseArgonWeeklyLine(ctx, groups)
+    if (argonLine) {
+      var insertIdx = lines.length
+      for (var li = 0; li < lines.length; li++) {
+        if (
+          lines[li].label === "Session \u2014 Claude and GPT Models" ||
+          lines[li].label === "Weekly \u2014 Claude and GPT Models"
+        ) {
+          insertIdx = li
+          break
+        }
+      }
+      lines.splice(insertIdx, 0, argonLine)
+    }
     return lines
   }
 
@@ -561,6 +657,8 @@
       var c = configs[i]
       var label = (typeof c.label === "string") ? c.label.trim() : ""
       if (!label) continue
+      var modelId = (c.modelOrAlias && c.modelOrAlias.model) || c.modelId || null
+      if (isArgonModel(label, modelId)) continue
       var qi = c.quotaInfo
       var frac = (qi && typeof qi.remainingFraction === "number") ? qi.remainingFraction : 0
       var rtime = (qi && qi.resetTime) || undefined

@@ -52,7 +52,11 @@ fn format_duration_until(target: DateTime<Local>) -> Option<String> {
     }
     let days = hours / 24;
     if days < 60 {
-        return Some(format!("resets in {days}d"));
+        let rem_hours = hours % 24;
+        if rem_hours == 0 {
+            return Some(format!("resets in {days}d"));
+        }
+        return Some(format!("resets in {days}d {rem_hours}h"));
     }
     let weeks = days / 7;
     Some(format!("resets in {weeks}w"))
