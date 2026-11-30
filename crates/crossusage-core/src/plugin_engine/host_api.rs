@@ -1142,6 +1142,17 @@ fn inject_fs<'js>(ctx: &Ctx<'js>, host: &Object<'js>) -> rquickjs::Result<()> {
     Ok(())
 }
 
+struct NullOrString(Option<String>);
+
+impl<'js> rquickjs::IntoJs<'js> for NullOrString {
+    fn into_js(self, ctx: &Ctx<'js>) -> rquickjs::Result<rquickjs::Value<'js>> {
+        match self.0 {
+            Some(s) => s.into_js(ctx),
+            None => Ok(rquickjs::Value::new_null(ctx.clone())),
+        }
+    }
+}
+
 fn inject_cursor_paths<'js>(
     ctx: &Ctx<'js>,
     host: &Object<'js>,
@@ -1151,9 +1162,11 @@ fn inject_cursor_paths<'js>(
     let plugin_id = base_plugin_id.to_string();
     paths_obj.set(
         "resolveStateDb",
-        Function::new(ctx.clone(), move || -> Option<String> {
-            crate::cursor_paths::resolve_cursor_state_db_for_plugin_id(&plugin_id)
-                .map(|p| p.to_string_lossy().to_string())
+        Function::new(ctx.clone(), move || -> NullOrString {
+            NullOrString(
+                crate::cursor_paths::resolve_cursor_state_db_for_plugin_id(&plugin_id)
+                    .map(|p| p.to_string_lossy().to_string()),
+            )
         })?,
     )?;
     host.set("cursorPaths", paths_obj)?;
