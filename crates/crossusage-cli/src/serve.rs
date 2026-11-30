@@ -5,7 +5,9 @@
 use std::collections::{BTreeMap, HashSet};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::PathBuf;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
@@ -26,6 +28,7 @@ use crate::batch_probe;
 const MIN_INTERVAL_SEC: u64 = 30;
 const REFRESH_THROTTLE_SEC: u64 = 30;
 const RATE_LIMIT_BACKOFF_SEC: u64 = 300;
+const COLD_RATE_LIMIT_BACKOFF_SEC: u64 = 30;
 const CLAUDE_MIN_POLL_SEC: u64 = 300;
 const MAX_CONCURRENT_CONNECTIONS: usize = 16;
 const CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
@@ -270,6 +273,61 @@ fn merge_cache_output(existing: Option<&PluginOutput>, incoming: PluginOutput) -
     incoming
 }
 
+fn serve_cache_path(app_data: &Path) -> PathBuf {
+    app_data.join("serve-cache.json")
+}
+
+fn load_persisted_cache(path: &Path) -> BTreeMap<String, PluginOutput> {
+    let raw = match std::fs::read_to_string(path) {
+        Ok(s) => s,
+        Err(_) => return BTreeMap::new(),
+    };
+    let parsed: BTreeMap<String, PluginOutput> = match serde_json::from_str(&raw) {
+        Ok(map) => map,
+        Err(_) => return BTreeMap::new(),
+    };
+    parsed
+        .into_iter()
+        .filter(|(_, out)| !is_error_output(out) && !is_rate_limited_degraded(out))
+        .collect()
+}
+
+fn save_persisted_cache(path: &Path, outputs: &BTreeMap<String, PluginOutput>) {
+    let healthy: BTreeMap<&String, &PluginOutput> = outputs
+        .iter()
+        .filter(|(_, out)| !is_error_output(out) && !is_rate_limited_degraded(out))
+        .collect();
+    if healthy.is_empty() {
+        return;
+    }
+    if let Some(parent) = path.parent() {
+        if let Err(err) = std::fs::create_dir_all(parent) {
+            log::debug!("serve cache create_dir_all failed: {err}");
+            return;
+        }
+    }
+    let body = match serde_json::to_string(&healthy) {
+        Ok(s) => s,
+        Err(err) => {
+            log::debug!("serve cache serialize failed: {err}");
+            return;
+        }
+    };
+    let tmp_path = path.with_extension("json.tmp");
+    if let Err(err) = std::fs::write(&tmp_path, body.as_bytes()) {
+        log::debug!("serve cache write failed: {err}");
+        return;
+    }
+    #[cfg(unix)]
+    if let Err(err) = std::fs::set_permissions(&tmp_path, std::fs::Permissions::from_mode(0o600)) {
+        log::debug!("serve cache chmod failed: {err}");
+    }
+    if let Err(err) = std::fs::rename(&tmp_path, path) {
+        log::debug!("serve cache rename failed: {err}");
+        let _ = std::fs::remove_file(&tmp_path);
+    }
+}
+
 fn should_skip_probe(cache: &ServeCache, provider_id: &str, is_background: bool, now: Instant) -> bool {
     if cache
         .backoff_until
@@ -339,22 +397,34 @@ fn refresh_plugins_into_cache(ctx: &ServerContext, filter_ids: Option<&[String]>
                 let finished_at = Instant::now();
                 let now_ms = Utc::now().timestamp_millis();
                 let id = plugin.manifest.id.clone();
-                let mut cache = ctx
-                    .cache
-                    .write()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                cache.last_probed_at.insert(id.clone(), finished_at);
-                if rate_limited {
-                    cache.backoff_until.insert(
-                        id.clone(),
-                        finished_at + Duration::from_secs(RATE_LIMIT_BACKOFF_SEC),
-                    );
-                } else {
-                    cache.backoff_until.remove(&id);
+                let snapshot_to_persist = {
+                    let mut cache = ctx
+                        .cache
+                        .write()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    cache.last_probed_at.insert(id.clone(), finished_at);
+                    let merged = merge_cache_output(cache.outputs.get(&id), out);
+                    if rate_limited {
+                        let backoff_sec = if has_progress_lines(&merged) {
+                            RATE_LIMIT_BACKOFF_SEC
+                        } else {
+                            COLD_RATE_LIMIT_BACKOFF_SEC
+                        };
+                        cache.backoff_until.insert(
+                            id.clone(),
+                            finished_at + Duration::from_secs(backoff_sec),
+                        );
+                    } else {
+                        cache.backoff_until.remove(&id);
+                    }
+                    let should_persist = !is_error_output(&merged) && !is_rate_limited_degraded(&merged);
+                    cache.outputs.insert(id, merged);
+                    cache.updated_at_ms = Some(now_ms);
+                    should_persist.then(|| cache.outputs.clone())
+                };
+                if let Some(snapshot) = snapshot_to_persist {
+                    save_persisted_cache(&serve_cache_path(&ctx.app_data), &snapshot);
                 }
-                let merged = merge_cache_output(cache.outputs.get(&id), out);
-                cache.outputs.insert(id, merged);
-                cache.updated_at_ms = Some(now_ms);
             });
         }
     });
@@ -404,12 +474,20 @@ pub fn run(args: ServeArgs) -> Result<()> {
         provider_list.join(",")
     );
 
+    let seeded_outputs = load_persisted_cache(&serve_cache_path(&args.app_data));
+    let seeded_updated_at_ms = (!seeded_outputs.is_empty()).then(|| Utc::now().timestamp_millis());
+    let initial_cache = ServeCache {
+        outputs: seeded_outputs,
+        updated_at_ms: seeded_updated_at_ms,
+        ..ServeCache::default()
+    };
+
     let ctx = Arc::new(ServerContext {
         app_data: args.app_data,
         version: args.version,
         selected_plugins,
         token,
-        cache: RwLock::new(ServeCache::default()),
+        cache: RwLock::new(initial_cache),
         refresh_mutex: Mutex::new(()),
         stop_flag: Arc::clone(&stop_flag),
     });
@@ -930,5 +1008,63 @@ mod tests {
             MetricLine::Progress { used, .. } => assert_eq!(*used, 62.0),
             other => panic!("expected progress line, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn persisted_cache_round_trips_healthy_outputs_and_skips_degraded() {
+        let dir = std::env::temp_dir().join(format!(
+            "cu-serve-cache-test-{}-{}",
+            std::process::id(),
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let path = serve_cache_path(&dir);
+
+        let mut map = BTreeMap::new();
+        map.insert("claude".to_string(), sample_progress_output("claude", 54.0));
+        map.insert(
+            "broken".to_string(),
+            PluginOutput {
+                provider_id: "broken".to_string(),
+                display_name: "Broken".to_string(),
+                plan: None,
+                warning: None,
+                lines: vec![MetricLine::Text {
+                    label: "Error".to_string(),
+                    value: "Timeout".to_string(),
+                    color: None,
+                    subtitle: None,
+                    model_breakdown: None,
+                    status_dot: None,
+                    expiry_tooltip: None,
+                    reset_credit_expiries: None,
+                }],
+                icon_url: String::new(),
+            },
+        );
+        map.insert(
+            "ratelimited".to_string(),
+            PluginOutput {
+                provider_id: "ratelimited".to_string(),
+                display_name: "RateLimited".to_string(),
+                plan: None,
+                warning: Some("Updates blocked".to_string()),
+                lines: vec![MetricLine::Badge {
+                    label: "Status".to_string(),
+                    text: "Rate limited, retry in 5m".to_string(),
+                    color: None,
+                    subtitle: None,
+                }],
+                icon_url: String::new(),
+            },
+        );
+
+        save_persisted_cache(&path, &map);
+        let loaded = load_persisted_cache(&path);
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert_eq!(loaded.len(), 1);
+        assert!(loaded.contains_key("claude"));
+        assert!(!loaded.contains_key("broken"));
+        assert!(!loaded.contains_key("ratelimited"));
     }
 }
