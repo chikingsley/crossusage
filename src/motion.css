@@ -215,3 +215,19 @@ html.reduce-animations .motion-tick:hover {
   box-shadow: none !important;
   filter: none !important;
 }
+
+/* Pause all compositor/keyframe work while the popover or tray-hover window is hidden in tray */
+html.panel-hidden,
+html.panel-hidden *,
+html.panel-hidden *::before,
+html.panel-hidden *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+html.panel-hidden .app-panel-surface::before,
+html.panel-hidden .app-panel-surface::after,
+html.panel-hidden .update-border-beam::before,
+html.panel-hidden .motion-bar-fill::after {
+  display: none !important;
+}

@@ -5,19 +5,23 @@ export type ActiveView = "home" | "settings" | string
 type AppUiStore = {
   activeView: ActiveView
   showAbout: boolean
+  panelVisible: boolean
   setActiveView: (view: ActiveView) => void
   setShowAbout: (value: boolean) => void
+  setPanelVisible: (value: boolean) => void
   resetState: () => void
 }
 
 const initialState = {
   activeView: "home" as ActiveView,
   showAbout: false,
+  panelVisible: true,
 }
 
 export const useAppUiStore = create<AppUiStore>((set) => ({
   ...initialState,
   setActiveView: (view) => set({ activeView: view }),
   setShowAbout: (value) => set({ showAbout: value }),
+  setPanelVisible: (value) => set({ panelVisible: value }),
   resetState: () => set(initialState),
 }))

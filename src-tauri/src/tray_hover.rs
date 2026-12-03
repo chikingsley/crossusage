@@ -148,6 +148,7 @@ pub fn show_at(app: &AppHandle, rect: &Rect) {
         state.outside_since = None;
     }
     place(app, anchor);
+    let _ = app.emit_to(WINDOW_LABEL, "tray-hover:visibility", true);
 }
 
 #[cfg(target_os = "windows")]
@@ -172,6 +173,7 @@ fn hide_window(app: &AppHandle) {
     let Some(window) = app.get_webview_window(WINDOW_LABEL) else {
         return;
     };
+    let _ = app.emit_to(WINDOW_LABEL, "tray-hover:visibility", false);
     // Shown with SetWindowPos, so tao still has VISIBLE unset and window.hide()
     // becomes a no-op. Hide the HWND directly, then sync tao.
     #[cfg(target_os = "windows")]

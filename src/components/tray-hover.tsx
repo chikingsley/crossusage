@@ -14,13 +14,22 @@ const EMPTY_MODEL: TrayHoverModel = { dark: false, glass: false, groups: [] }
 
 export function TrayHoverApp() {
   const [model, setModel] = useState<TrayHoverModel>(EMPTY_MODEL)
+  const [visible, setVisible] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const root = document.documentElement
     root.classList.add("tray-hover")
-    return () => root.classList.remove("tray-hover")
+    return () => {
+      root.classList.remove("tray-hover")
+      root.classList.remove("panel-hidden")
+    }
   }, [])
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle("panel-hidden", !visible)
+  }, [visible])
 
   useEffect(() => {
     const root = document.documentElement
@@ -29,17 +38,24 @@ export function TrayHoverApp() {
   }, [model.dark, model.glass])
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined
+    let unlistenModel: (() => void) | undefined
+    let unlistenVis: (() => void) | undefined
     void listen<TrayHoverModel>("tray-hover-model", (event) => {
       setModel(event.payload)
     }).then((stop) => {
-      unlisten = stop
+      unlistenModel = stop
+    })
+    void listen<boolean>("tray-hover:visibility", (event) => {
+      setVisible(Boolean(event.payload))
+    }).then((stop) => {
+      unlistenVis = stop
     })
     void invoke<TrayHoverModel>("tray_hover_model")
       .then((snapshot) => setModel(snapshot))
       .catch(() => {})
     return () => {
-      unlisten?.()
+      unlistenModel?.()
+      unlistenVis?.()
     }
   }, [])
 

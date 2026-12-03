@@ -523,6 +523,7 @@ pub fn create(app_handle: &AppHandle) -> tauri::Result<()> {
                         if panel.is_visible() {
                             log::debug!("tray click: hiding panel");
                             panel.hide();
+                            crate::emit_panel_visibility(app_handle, false);
                             return;
                         }
                         log::debug!("tray click: showing panel");
@@ -530,6 +531,7 @@ pub fn create(app_handle: &AppHandle) -> tauri::Result<()> {
                         // macOS quirk: must show window before positioning to another monitor
                         panel.show_and_make_key();
                         position_panel_at_tray_icon(app_handle, rect.position, rect.size);
+                        crate::emit_panel_visibility(app_handle, true);
                     }
 
                     #[cfg(target_os = "windows")]

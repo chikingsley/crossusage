@@ -448,6 +448,30 @@ pub struct ProbeBatchComplete {
     pub batch_id: String,
 }
 
+pub(crate) fn emit_panel_visibility(app_handle: &tauri::AppHandle, visible: bool) {
+    let _ = app_handle.emit_to("main", "panel:visibility", visible);
+}
+
+#[tauri::command]
+fn is_panel_visible(app_handle: tauri::AppHandle) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        use tauri_nspanel::ManagerExt;
+        return app_handle
+            .get_webview_panel("main")
+            .map(|panel| panel.is_visible())
+            .unwrap_or(false);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        use tauri::Manager;
+        app_handle
+            .get_webview_window("main")
+            .and_then(|window| window.is_visible().ok())
+            .unwrap_or(false)
+    }
+}
+
 #[tauri::command]
 fn init_panel(app_handle: tauri::AppHandle) {
     panel::init(&app_handle).expect("Failed to initialize panel");
@@ -480,6 +504,7 @@ fn hide_panel(app_handle: tauri::AppHandle) {
                 .unwrap_or_else(|e| log::warn!("Failed to hide window: {}", e));
         }
     }
+    emit_panel_visibility(&app_handle, false);
 }
 
 #[tauri::command]
@@ -1666,6 +1691,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             init_panel,
             hide_panel,
+            is_panel_visible,
             set_liquid_glass_enabled,
             open_devtools,
             start_probe_batch,
@@ -1764,6 +1790,7 @@ pub fn run() {
                     panel::show_panel(app.handle());
                 } else {
                     log::info!("startHidden is set; leaving the main window in the tray");
+                    emit_panel_visibility(app.handle(), false);
                 }
             }
 

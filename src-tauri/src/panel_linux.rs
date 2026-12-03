@@ -9,6 +9,7 @@ pub fn show_panel(app_handle: &AppHandle) {
         let _ = window.show();
         popover_platform::move_main_near_tray(app_handle);
         let _ = window.set_focus();
+        crate::emit_panel_visibility(app_handle, true);
     }
 }
 
@@ -18,11 +19,13 @@ pub fn toggle_panel(app_handle: &AppHandle) {
         if window.is_visible().unwrap_or(false) {
             log::debug!("toggle_panel: hiding window");
             let _ = window.hide();
+            crate::emit_panel_visibility(app_handle, false);
         } else {
             log::debug!("toggle_panel: showing window");
             let _ = window.show();
             popover_platform::move_main_near_tray(app_handle);
             let _ = window.set_focus();
+            crate::emit_panel_visibility(app_handle, true);
         }
     }
 }
@@ -54,6 +57,7 @@ pub fn init(app_handle: &tauri::AppHandle) -> tauri::Result<()> {
                 if let Some(w) = handle.get_webview_window("main") {
                     let _ = w.hide();
                 }
+                crate::emit_panel_visibility(&handle, false);
             }
         });
     }

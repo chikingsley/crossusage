@@ -16,6 +16,7 @@ import { useTrayIcon } from "@/hooks/app/use-tray-icon"
 import { useUsageAlert } from "@/hooks/app/use-usage-alert"
 import { useNotificationFocus } from "@/hooks/app/use-notification-focus"
 import { useAppUpdate } from "@/hooks/use-app-update"
+import { usePanelVisibilitySync } from "@/hooks/use-panel-visible"
 import {
   buildProviderInstanceId,
   getBaseProviderId,
@@ -159,6 +160,7 @@ function App() {
   pluginSettingsRef.current = pluginSettings
 
   const { updateStatus, triggerInstall, checkForUpdates } = useAppUpdate()
+  usePanelVisibilitySync()
 
   const { scheduleTrayIconUpdate, traySettingsPreview } = useTrayIcon({
     pluginsMeta,

@@ -50,6 +50,7 @@ fn show_and_anchor(app_handle: &AppHandle, window: &tauri::WebviewWindow) {
     let _ = window.show();
     popover_platform::move_main_near_tray(app_handle);
     let _ = window.set_focus();
+    crate::emit_panel_visibility(app_handle, true);
 }
 
 /// Show the panel pinned to the bottom-right tray corner.
@@ -65,6 +66,7 @@ pub fn toggle_panel(app_handle: &AppHandle) {
         if window.is_visible().unwrap_or(false) {
             log::debug!("toggle_panel: hiding window");
             let _ = window.hide();
+            crate::emit_panel_visibility(app_handle, false);
         } else if consume_recent_blur_hide(300) {
             log::debug!("toggle_panel: suppressed reopen right after blur-hide");
         } else {
@@ -98,6 +100,7 @@ pub fn init(app_handle: &tauri::AppHandle) -> tauri::Result<()> {
                 if let Some(w) = handle.get_webview_window("main") {
                     let _ = w.hide();
                 }
+                crate::emit_panel_visibility(&handle, false);
             }
             tauri::WindowEvent::Resized(_) => {
                 if let Some(w) = handle.get_webview_window("main")
@@ -116,6 +119,7 @@ pub fn init(app_handle: &tauri::AppHandle) -> tauri::Result<()> {
                 if let Some(w) = handle.get_webview_window("main") {
                     let _ = w.hide();
                 }
+                crate::emit_panel_visibility(&handle, false);
             }
             _ => {}
         });

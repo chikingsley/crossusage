@@ -1,5 +1,6 @@
 import { renderHook, act } from "@testing-library/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { useAppUiStore } from "@/stores/app-ui-store"
 import { useNowTicker } from "./use-now-ticker"
 
 describe("useNowTicker", () => {
@@ -15,6 +16,7 @@ describe("useNowTicker", () => {
     } else {
       Reflect.deleteProperty(document, "hidden")
     }
+    useAppUiStore.getState().resetState()
     vi.useRealTimers()
   })
 
@@ -148,5 +150,32 @@ describe("useNowTicker", () => {
     })
 
     expect(result.current).toBe(Date.parse("2026-02-03T00:00:01.000Z"))
+  })
+
+  it("pauses ticks when panelVisible is false and refreshes immediately when shown", () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-02-03T00:00:00.000Z"))
+
+    const { result } = renderHook(() => useNowTicker({ intervalMs: 1000 }))
+
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(result.current).toBe(Date.parse("2026-02-03T00:00:01.000Z"))
+
+    act(() => {
+      useAppUiStore.getState().setPanelVisible(false)
+    })
+
+    act(() => {
+      vi.advanceTimersByTime(5_000)
+    })
+    expect(result.current).toBe(Date.parse("2026-02-03T00:00:01.000Z"))
+
+    const shownNow = Date.now()
+    act(() => {
+      useAppUiStore.getState().setPanelVisible(true)
+    })
+    expect(result.current).toBe(shownNow)
   })
 })

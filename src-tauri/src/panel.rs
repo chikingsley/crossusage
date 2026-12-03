@@ -113,6 +113,7 @@ pub fn show_panel(app_handle: &AppHandle) {
     if let Some(panel) = get_or_init_panel!(app_handle) {
         panel.show_and_make_key();
         position_panel_from_tray(app_handle);
+        crate::emit_panel_visibility(app_handle, true);
     }
 }
 
@@ -126,10 +127,12 @@ pub fn toggle_panel(app_handle: &AppHandle) {
     if panel.is_visible() {
         log::debug!("toggle_panel: hiding panel");
         panel.hide();
+        crate::emit_panel_visibility(app_handle, false);
     } else {
         log::debug!("toggle_panel: showing panel");
         panel.show_and_make_key();
         position_panel_from_tray(app_handle);
+        crate::emit_panel_visibility(app_handle, true);
     }
 }
 
@@ -181,6 +184,7 @@ pub fn init(app_handle: &tauri::AppHandle) -> tauri::Result<()> {
         if let Ok(panel) = handle.get_webview_panel("main") {
             panel.hide();
         }
+        crate::emit_panel_visibility(&handle, false);
     });
 
     panel.set_event_handler(Some(event_handler.as_ref()));

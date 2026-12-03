@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useAppUiStore } from "@/stores/app-ui-store"
 
 type UseNowTickerOptions = {
   enabled?: boolean
@@ -24,6 +25,8 @@ export function useNowTicker({
   const [documentVisible, setDocumentVisible] = useState(() =>
     pauseWhenHidden ? isDocumentVisible() : true
   )
+  const panelVisible = useAppUiStore((state) => state.panelVisible)
+  const effectivelyVisible = !pauseWhenHidden || (documentVisible && panelVisible)
 
   useEffect(() => {
     if (!pauseWhenHidden || typeof document === "undefined") {
@@ -34,7 +37,7 @@ export function useNowTicker({
     const handleVisibilityChange = () => {
       const visible = isDocumentVisible()
       setDocumentVisible(visible)
-      if (visible && enabled) {
+      if (visible && enabled && panelVisible) {
         setNow(Date.now())
       }
     }
@@ -42,10 +45,10 @@ export function useNowTicker({
     handleVisibilityChange()
     document.addEventListener("visibilitychange", handleVisibilityChange)
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange)
-  }, [enabled, pauseWhenHidden])
+  }, [enabled, panelVisible, pauseWhenHidden])
 
   useEffect(() => {
-    if (!enabled || !documentVisible) return undefined
+    if (!enabled || !effectivelyVisible) return undefined
 
     setNow(Date.now())
     const interval = window.setInterval(() => setNow(Date.now()), intervalMs)
@@ -64,7 +67,7 @@ export function useNowTicker({
       window.clearInterval(interval)
       window.clearTimeout(timeout)
     }
-  }, [enabled, intervalMs, stopAfterMs, resetKey, documentVisible])
+  }, [enabled, intervalMs, stopAfterMs, resetKey, effectivelyVisible])
 
   return now
 }
