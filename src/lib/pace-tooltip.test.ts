@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import { calculatePaceForecast, type PaceResult } from "@/lib/pace-status"
+import { calculatePaceForecast, calculatePaceStatus, type PaceResult } from "@/lib/pace-status"
 import {
   buildPaceDetailText,
+  buildPaceTooltipData,
   formatBurningFastInlineSummary,
   formatCompactDuration,
   formatDeficitText,
@@ -324,5 +325,124 @@ describe("formatDeficitText", () => {
     expect(formatPaceComparisonText(forecast!)).toBe(
       "Burning 33% per day (safe pace: 6.8% per day)",
     )
+  })
+
+  it("builds fuel-gauge pace tooltip for ahead-of-pace weekly window (left mode)", () => {
+    const weekMs = 7 * ONE_DAY_MS
+    const resets = Date.parse("2026-12-12T22:55:10.000Z")
+    const now = resets - (45 * 60 * 60 * 1000) // 1d 21h left (~73.2% elapsed)
+    const paceResult = calculatePaceStatus(44, 100, resets, weekMs, now)
+    const forecast = calculatePaceForecast(44, 100, resets, weekMs, now)
+    const tooltip = buildPaceTooltipData({
+      used: 44,
+      limit: 100,
+      displayMode: "left",
+      resetsAtMs: resets,
+      periodDurationMs: weekMs,
+      nowMs: now,
+      timeFormatMode: "24h",
+      paceResult,
+      forecast,
+    })
+    expect(tooltip).not.toBeNull()
+    expect(tooltip?.headline).toBe("Plenty of room")
+    expect(tooltip?.tone).toBe("ahead")
+    expect(tooltip?.markerLine).toBe("White tick: 27% left (73% of 7d elapsed)")
+    expect(tooltip?.deltaLine).toBe("+29% ahead of even pace")
+    expect(tooltip?.projectionLine).toBe("Projected: 40% left at reset")
+    expect(tooltip?.rateLine).toBe("Pace: 8.6%/d · Safe: 30%/d")
+  })
+
+  it("builds pace tooltip for behind-pace monthly window with run-out ETA", () => {
+    const monthMs = 30 * ONE_DAY_MS
+    const resets = Date.parse("2026-12-30T02:07:28.000Z")
+    const now = resets - 19 * ONE_DAY_MS // 11d elapsed (~36.7%)
+    const paceResult = calculatePaceStatus(51, 100, resets, monthMs, now)
+    const forecast = calculatePaceForecast(51, 100, resets, monthMs, now)
+    const tooltip = buildPaceTooltipData({
+      used: 51,
+      limit: 100,
+      displayMode: "left",
+      resetsAtMs: resets,
+      periodDurationMs: monthMs,
+      nowMs: now,
+      timeFormatMode: "24h",
+      paceResult,
+      forecast,
+    })
+    expect(tooltip).not.toBeNull()
+    expect(tooltip?.headline).toBe("Will run out")
+    expect(tooltip?.tone).toBe("behind")
+    expect(tooltip?.markerLine).toBe("White tick: 63% left (37% of 30d elapsed)")
+    expect(tooltip?.deltaLine).toBe("14% behind even pace")
+    expect(tooltip?.projectionLine).toMatch(/^Runs out .+\(.+ early\)$/)
+    expect(tooltip?.rateLine).toBe("Pace: 4.6%/d · Safe: 2.6%/d")
+  })
+
+  it("builds pace tooltip in used mode and handles untouched or limit-reached windows", () => {
+    const weekMs = 7 * ONE_DAY_MS
+    const resets = Date.parse("2026-12-12T22:55:10.000Z")
+    const now = resets - 3.5 * ONE_DAY_MS // 50% elapsed
+    const paceResult = calculatePaceStatus(20, 100, resets, weekMs, now)
+    const forecast = calculatePaceForecast(20, 100, resets, weekMs, now)
+    const usedTooltip = buildPaceTooltipData({
+      used: 20,
+      limit: 100,
+      displayMode: "used",
+      resetsAtMs: resets,
+      periodDurationMs: weekMs,
+      nowMs: now,
+      paceResult,
+      forecast,
+    })
+    expect(usedTooltip?.markerLine).toBe("White tick: 50% used (50% of 7d elapsed)")
+    expect(usedTooltip?.projectionLine).toBe("Projected: 40% used at reset")
+
+    const emptyTooltip = buildPaceTooltipData({
+      used: 0,
+      limit: 100,
+      displayMode: "left",
+      resetsAtMs: resets,
+      periodDurationMs: weekMs,
+      nowMs: now,
+      paceResult: null,
+      forecast: null,
+    })
+    expect(emptyTooltip?.headline).toBe("Full quota")
+    expect(emptyTooltip?.tone).toBe("ahead")
+    expect(emptyTooltip?.rateLine).toBe("Pace: 0%/d · Safe: 29%/d")
+
+    const maxedTooltip = buildPaceTooltipData({
+      used: 100,
+      limit: 100,
+      displayMode: "left",
+      resetsAtMs: resets,
+      periodDurationMs: weekMs,
+      nowMs: now,
+      paceResult: { status: "behind", projectedUsage: 200 },
+      forecast: null,
+    })
+    expect(maxedTooltip?.headline).toBe("Limit reached")
+    expect(maxedTooltip?.tone).toBe("behind")
+    expect(maxedTooltip?.deltaLine).toBeNull()
+  })
+
+  it("omits safe pace when remaining time is too short and rate exceeds 100% per unit", () => {
+    const fiveHoursMs = 5 * 60 * 60 * 1000
+    const resets = Date.parse("2026-12-11T05:00:00.000Z")
+    const now = resets - 10 * 60 * 1000 // 10m left, 50% remaining => 300%/h safe rate
+    const paceResult = calculatePaceStatus(50, 100, resets, fiveHoursMs, now)
+    const forecast = calculatePaceForecast(50, 100, resets, fiveHoursMs, now)
+    const tooltip = buildPaceTooltipData({
+      used: 50,
+      limit: 100,
+      displayMode: "left",
+      resetsAtMs: resets,
+      periodDurationMs: fiveHoursMs,
+      nowMs: now,
+      paceResult,
+      forecast,
+    })
+    expect(tooltip?.rateLine).toBe("Pace: 10%/h")
   })
 })

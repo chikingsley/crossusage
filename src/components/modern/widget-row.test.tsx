@@ -105,4 +105,73 @@ describe("WidgetRow", () => {
     expect(screen.getByText("Resets in 5d")).toBeInTheDocument()
     expect(screen.getByText("Runs out Mon 7:20 PM (3d 23h early)")).toBeInTheDocument()
   })
+
+  it("renders fuel-gauge remaining bar in left mode and uses green/yellow/red pace fill over brand color", () => {
+    const { container } = render(
+      <WidgetRow
+        data={meter({
+          used: 44,
+          limit: 100,
+          displayMode: "left",
+          textValue: "56% left",
+          paceStatus: "ahead",
+          paceMarkerPercent: 26.8,
+          periodDurationMs: 7 * 24 * 60 * 60 * 1000,
+          color: "#4285F4",
+        })}
+      />,
+    )
+    const fill = container.querySelector<HTMLElement>('[data-slot="progress-fill"]')
+    const marker = container.querySelector<HTMLElement>('[data-slot="progress-marker"]')
+    expect(fill?.style.width).toBe("56%")
+    expect(fill?.className).toContain("bg-green-500")
+    expect(fill?.style.backgroundColor).toBe("")
+    expect(marker?.style.left).toBe("26.8%")
+  })
+
+  it("shows green full tank and pace marker even at 0% used in left mode", () => {
+    const { container } = render(
+      <WidgetRow
+        data={meter({
+          used: 0,
+          limit: 100,
+          displayMode: "left",
+          textValue: "100% left",
+          paceStatus: null,
+          paceMarkerPercent: 60,
+          periodDurationMs: 7 * 24 * 60 * 60 * 1000,
+          color: "#4285F4",
+        })}
+      />,
+    )
+    const fill = container.querySelector<HTMLElement>('[data-slot="progress-fill"]')
+    const marker = container.querySelector<HTMLElement>('[data-slot="progress-marker"]')
+    expect(fill?.style.width).toBe("100%")
+    expect(fill?.className).toContain("bg-green-500")
+    expect(marker?.style.left).toBe("60%")
+  })
+
+  it("wraps progress bar with a tooltip trigger when paceTooltip is provided", () => {
+    const { container } = render(
+      <WidgetRow
+        data={meter({
+          used: 44,
+          limit: 100,
+          displayMode: "left",
+          textValue: "56% left",
+          paceStatus: "ahead",
+          paceMarkerPercent: 26.8,
+          paceTooltip: {
+            headline: "Plenty of room",
+            tone: "ahead",
+            markerLine: "White tick: 27% left (73% of 7d elapsed)",
+            deltaLine: "+29% ahead of even pace",
+            projectionLine: "Projected: 40% left at reset",
+            rateLine: "Pace: 8.6%/d · Safe: 30%/d",
+          },
+        })}
+      />,
+    )
+    expect(container.querySelector('[data-slot="tooltip-trigger"]')).toBeTruthy()
+  })
 })

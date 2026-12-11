@@ -3,7 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { RateLimitResetsValue } from "@/components/rate-limit-resets-popover"
 import { UsageSparkline } from "@/components/usage-sparkline"
 import type { WidgetData } from "@/lib/widget-data"
-import { meterFraction } from "@/lib/widget-data"
+import { displayMeterFraction, meterFraction } from "@/lib/widget-data"
 import type { PaceStatus } from "@/lib/pace-status"
 import { useDarkMode } from "@/hooks/use-dark-mode"
 import { getRelativeLuminance } from "@/lib/color"
@@ -177,31 +177,67 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
     )
   }
 
-  const fraction = meterFraction(data)
-  const percent = Math.round(fraction * 100)
-  const fillClass =
-    data.paceStatus && !data.isLimitReached
+  const usedFraction = meterFraction(data)
+  const barFraction = displayMeterFraction(data)
+  const percent = Math.round(barFraction * 100)
+  const hasPaceColor =
+    data.isLimitReached ||
+    data.paceStatus !== null ||
+    data.periodDurationMs !== null ||
+    data.used === 0
+  const fillClass = data.isLimitReached
+    ? PACE_FILL.behind
+    : data.paceStatus
       ? PACE_FILL[data.paceStatus]
-      : "bg-primary"
-  const fillColor = resolveReadableColor(data.color, isDark)
+      : data.periodDurationMs !== null || data.used === 0
+        ? usedFraction <= 0.8
+          ? PACE_FILL.ahead
+          : PACE_FILL["on-track"]
+        : "bg-primary"
+  const fillColor = hasPaceColor ? undefined : resolveReadableColor(data.color, isDark)
   const clampedMarker =
     typeof data.paceMarkerPercent === "number" && Number.isFinite(data.paceMarkerPercent)
       ? Math.min(100, Math.max(0, data.paceMarkerPercent))
       : null
-  const showMarker = clampedMarker !== null && percent > 0 && percent < 100
-  const markerTransform =
-    clampedMarker === null
-      ? undefined
-      : clampedMarker <= 0
-        ? "translateX(0)"
-        : clampedMarker >= 100
-          ? "translateX(-100%)"
-          : "translateX(-50%)"
+  const showMarker = clampedMarker !== null && clampedMarker > 0 && clampedMarker < 100
 
   const hasBurningFastSummary = Boolean(data.isBurningFast && data.burningFastSummary)
   const showSubRow = compact
     ? hasBurningFastSummary
     : hasBurningFastSummary || Boolean(data.textSecondary)
+
+  const progressTrack = (
+    <div className="relative">
+      <div
+        className={cn(
+          "relative rounded-full bg-muted dark:bg-white/[0.10] overflow-hidden",
+          compact ? "h-1.5" : "h-2",
+        )}
+      >
+        <div
+          data-slot="progress-fill"
+          className={cn("h-full rounded-full", !fillColor && fillClass)}
+          style={{
+            width: `${percent}%`,
+            ...(fillColor ? { backgroundColor: fillColor } : {}),
+          }}
+        />
+      </div>
+      {showMarker ? (
+        <div
+          data-slot="progress-marker"
+          aria-hidden="true"
+          className="absolute -top-0.5 -bottom-0.5 w-[2px] rounded-full z-10 pointer-events-none bg-foreground/90 ring-1 ring-background/70 dark:bg-white dark:ring-black/65"
+          style={{
+            left: `${clampedMarker}%`,
+            transform: "translateX(-50%)",
+          }}
+        />
+      ) : null}
+    </div>
+  )
+
+  const paceTooltip = data.paceTooltip ?? null
 
   return (
     <div className={cn(compact ? "py-1" : "py-2", className)}>
@@ -225,26 +261,50 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
           {data.textValue ? <MotionNumber value={data.textValue} className="motion-number" /> : null}
         </span>
       </div>
-      <div className={cn("relative rounded-full bg-muted dark:bg-white/[0.10] overflow-hidden", compact ? "h-1.5" : "h-2")}>
-        <div
-          className={cn("h-full rounded-full", !fillColor && fillClass)}
-          style={{
-            width: `${percent}%`,
-            ...(fillColor ? { backgroundColor: fillColor } : {}),
-          }}
-        />
-        {showMarker ? (
-          <div
-            data-slot="progress-marker"
-            aria-hidden="true"
-            className="absolute top-0 bottom-0 w-0.5 z-10 pointer-events-none bg-foreground/75 dark:bg-white/80"
-            style={{
-              left: `${clampedMarker}%`,
-              transform: markerTransform,
-            }}
+      {paceTooltip ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={(props) => (
+              <div {...props} className={cn("py-1 -my-1 cursor-default", props.className)}>
+                {progressTrack}
+              </div>
+            )}
           />
-        ) : null}
-      </div>
+          <TooltipContent side="top" className="max-w-xs p-2.5 text-xs">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 font-medium text-popover-foreground">
+                {paceTooltip.tone ? (
+                  <span
+                    className={cn(
+                      "inline-block h-1.5 w-1.5 shrink-0 rounded-full",
+                      PACE_FILL[paceTooltip.tone],
+                    )}
+                    aria-hidden
+                  />
+                ) : null}
+                <span>{paceTooltip.headline}</span>
+              </div>
+              <p className="text-[11px] text-muted-foreground tabular-nums">
+                {paceTooltip.markerLine}
+              </p>
+              {paceTooltip.deltaLine || paceTooltip.projectionLine ? (
+                <p className="text-[11px] text-popover-foreground/90 tabular-nums">
+                  {[paceTooltip.deltaLine, paceTooltip.projectionLine]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
+              {paceTooltip.rateLine ? (
+                <p className="text-[11px] text-muted-foreground tabular-nums">
+                  {paceTooltip.rateLine}
+                </p>
+              ) : null}
+            </div>
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        progressTrack
+      )}
       {showSubRow ? (
         <div
           className={cn(

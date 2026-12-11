@@ -2,9 +2,11 @@ import type { BarChartPoint, MetricLine } from "@/lib/plugin-types"
 import type { DisplayMode, ResetTimerDisplayMode, TimeFormatMode } from "@/lib/settings"
 import { calculatePaceForecast, calculatePaceStatus, type PaceStatus } from "@/lib/pace-status"
 import {
+  buildPaceTooltipData,
   formatBurningFastInlineSummary,
   formatPaceComparisonText,
   formatRunsOutText,
+  type PaceTooltipData,
 } from "@/lib/pace-tooltip"
 import { formatResetRelativeLabel } from "@/lib/reset-tooltip"
 import { isProgressLine } from "@/lib/primary-progress-line"
@@ -28,6 +30,8 @@ export type WidgetData = {
   paceStatus: PaceStatus | null
   paceDetail: string | null
   paceMarkerPercent?: number | null
+  paceTooltip?: PaceTooltipData | null
+  displayMode?: DisplayMode
   isBurningFast?: boolean
   isUseItOrLoseIt?: boolean
   projectedExhaustAtMs?: number | null
@@ -136,6 +140,7 @@ export function resolveWidgetData(args: {
     let paceStatus: PaceStatus | null = null
     let paceDetail: string | null = null
     let paceMarkerPercent: number | null = null
+    let paceTooltip: PaceTooltipData | null = null
     let isBurningFast = false
     let isUseItOrLoseIt = false
     let projectedExhaustAtMs: number | null = null
@@ -153,8 +158,10 @@ export function resolveWidgetData(args: {
         const elapsedPercent = elapsedFraction * 100
         paceMarkerPercent = displayMode === "used" ? elapsedPercent : 100 - elapsedPercent
       }
+      let pace = null
+      let forecast = null
       if (line.format.kind === "percent") {
-        const pace = calculatePaceStatus(used, limit, resetsAtMs, periodDurationMs, nowMs)
+        pace = calculatePaceStatus(used, limit, resetsAtMs, periodDurationMs, nowMs)
         if (pace) {
           paceStatus = pace.status
           if (pace.status === "behind") {
@@ -168,7 +175,7 @@ export function resolveWidgetData(args: {
             })
           }
         }
-        const forecast = calculatePaceForecast(used, limit, resetsAtMs, periodDurationMs, nowMs)
+        forecast = calculatePaceForecast(used, limit, resetsAtMs, periodDurationMs, nowMs)
         if (forecast) {
           isBurningFast = forecast.isBurningFast
           isUseItOrLoseIt = forecast.isUseItOrLoseIt
@@ -183,6 +190,17 @@ export function resolveWidgetData(args: {
             : null
         }
       }
+      paceTooltip = buildPaceTooltipData({
+        used,
+        limit,
+        displayMode,
+        resetsAtMs,
+        periodDurationMs,
+        nowMs,
+        timeFormatMode,
+        paceResult: pace,
+        forecast,
+      })
     }
     const resetLabel =
       resetTimerDisplayMode === "relative"
@@ -211,6 +229,8 @@ export function resolveWidgetData(args: {
       paceStatus,
       paceDetail,
       paceMarkerPercent,
+      paceTooltip,
+      displayMode,
       isBurningFast,
       isUseItOrLoseIt,
       projectedExhaustAtMs,
@@ -260,4 +280,8 @@ export function meterFraction(data: WidgetData): number {
 
 export function remainingFraction(data: WidgetData): number {
   return 1 - meterFraction(data)
+}
+
+export function displayMeterFraction(data: WidgetData): number {
+  return data.displayMode === "left" ? remainingFraction(data) : meterFraction(data)
 }

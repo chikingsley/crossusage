@@ -193,6 +193,164 @@ export function formatPaceComparisonText(forecast: PaceForecast): string {
   return `Burning ${nowRate} ${unitLabel} (safe pace: ${targetRate} ${unitLabel})`
 }
 
+export type PaceTooltipData = {
+  headline: string
+  tone: PaceStatus | null
+  markerLine: string
+  deltaLine: string | null
+  projectionLine: string | null
+  rateLine: string | null
+}
+
+const ONE_HOUR_MS = 60 * 60 * 1000
+const ONE_DAY_MS = 24 * ONE_HOUR_MS
+
+function formatPeriodShort(periodDurationMs: number): string {
+  if (periodDurationMs >= ONE_DAY_MS) {
+    return `${Math.round(periodDurationMs / ONE_DAY_MS)}d`
+  }
+  if (periodDurationMs >= ONE_HOUR_MS) {
+    return `${Math.round(periodDurationMs / ONE_HOUR_MS)}h`
+  }
+  return `${Math.max(1, Math.round(periodDurationMs / 60_000))}m`
+}
+
+export function buildPaceTooltipData({
+  used,
+  limit,
+  displayMode,
+  resetsAtMs,
+  periodDurationMs,
+  nowMs,
+  timeFormatMode = "auto",
+  paceResult,
+  forecast,
+}: {
+  used: number
+  limit: number
+  displayMode: DisplayMode
+  resetsAtMs: number
+  periodDurationMs: number
+  nowMs: number
+  timeFormatMode?: TimeFormatMode
+  paceResult: PaceResult | null
+  forecast: PaceForecast | null
+}): PaceTooltipData | null {
+  if (
+    !Number.isFinite(used) ||
+    !Number.isFinite(limit) ||
+    limit <= 0 ||
+    !Number.isFinite(resetsAtMs) ||
+    !Number.isFinite(periodDurationMs) ||
+    periodDurationMs <= 0 ||
+    !Number.isFinite(nowMs)
+  ) {
+    return null
+  }
+
+  const periodStartMs = resetsAtMs - periodDurationMs
+  const elapsedMs = nowMs - periodStartMs
+  const remainingMs = resetsAtMs - nowMs
+  if (elapsedMs <= 0 || remainingMs <= 0) return null
+
+  const elapsedFraction = Math.min(1, Math.max(0, elapsedMs / periodDurationMs))
+  const elapsedPct = Math.round(elapsedFraction * 100)
+  const remainingTimePct = 100 - elapsedPct
+  const windowLabel = formatPeriodShort(periodDurationMs)
+  const usedFraction = Math.min(1, Math.max(0, used / limit))
+  const isLimitReached = used >= limit
+
+  const markerLine =
+    displayMode === "left"
+      ? `White tick: ${remainingTimePct}% left (${elapsedPct}% of ${windowLabel} elapsed)`
+      : `White tick: ${elapsedPct}% used (${elapsedPct}% of ${windowLabel} elapsed)`
+
+  let headline: string
+  let tone: PaceStatus | null
+  if (isLimitReached) {
+    headline = "Limit reached"
+    tone = "behind"
+  } else if (paceResult) {
+    headline = getPaceStatusText(paceResult.status)
+    tone = paceResult.status
+  } else if (used === 0) {
+    headline = displayMode === "left" ? "Full quota" : "No usage yet"
+    tone = "ahead"
+  } else {
+    headline = "Window just started"
+    tone = null
+  }
+
+  let deltaLine: string | null = null
+  if (!isLimitReached) {
+    const deltaPct = Math.round((elapsedFraction - usedFraction) * 100)
+    if (deltaPct > 0) {
+      deltaLine = `+${deltaPct}% ahead of even pace`
+    } else if (deltaPct < 0) {
+      deltaLine = `${Math.abs(deltaPct)}% behind even pace`
+    } else {
+      deltaLine = "Right on even pace"
+    }
+  }
+
+  let projectionLine: string | null = null
+  if (!isLimitReached && paceResult) {
+    if (paceResult.status === "behind" && forecast?.projectedExhaustAtMs != null) {
+      const when = formatProjectedExhaustLabel(forecast.projectedExhaustAtMs, nowMs, timeFormatMode)
+      if (when) {
+        const early = forecast.earlyByMs != null ? formatCompactDuration(forecast.earlyByMs) : null
+        projectionLine = early ? `Runs out ${when} (${early} early)` : `Runs out ${when}`
+      }
+    }
+    if (!projectionLine) {
+      const detail = buildPaceDetailText({
+        paceResult,
+        used,
+        limit,
+        periodDurationMs,
+        resetsAtMs,
+        nowMs,
+        displayMode,
+      })
+      if (detail) {
+        projectionLine = paceResult.status === "behind" ? detail : `Projected: ${detail}`
+      }
+    }
+  }
+
+  let rateLine: string | null = null
+  if (!isLimitReached) {
+    if (forecast) {
+      const current = formatRatePerUnit(forecast.currentRatePctPerUnit, forecast.rateUnit)
+      if (forecast.safeTargetRatePctPerUnit <= 100) {
+        const safe = formatRatePerUnit(forecast.safeTargetRatePctPerUnit, forecast.rateUnit)
+        rateLine = `Pace: ${current} · Safe: ${safe}`
+      } else {
+        rateLine = `Pace: ${current}`
+      }
+    } else if (used === 0) {
+      const rateUnit: RateUnit = periodDurationMs > ONE_DAY_MS ? "day" : "hour"
+      const unitMs = rateUnit === "day" ? ONE_DAY_MS : ONE_HOUR_MS
+      const safeRate = (100 / remainingMs) * unitMs
+      const zero = formatRatePerUnit(0, rateUnit)
+      if (safeRate <= 100) {
+        rateLine = `Pace: ${zero} · Safe: ${formatRatePerUnit(safeRate, rateUnit)}`
+      } else {
+        rateLine = `Pace: ${zero}`
+      }
+    }
+  }
+
+  return {
+    headline,
+    tone,
+    markerLine,
+    deltaLine,
+    projectionLine,
+    rateLine,
+  }
+}
+
 export function formatBurningFastInlineSummary({
   forecast,
   nowMs,
