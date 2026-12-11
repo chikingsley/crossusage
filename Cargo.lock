@@ -1044,7 +1044,7 @@ dependencies = [
 
 [[package]]
 name = "crossusage"
-version = "1.6.13"
+version = "1.6.14"
 dependencies = [
  "chrono",
  "crossusage-core",
@@ -1086,7 +1086,7 @@ dependencies = [
 
 [[package]]
 name = "crossusage-cli"
-version = "1.6.13"
+version = "1.6.14"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1111,7 +1111,7 @@ dependencies = [
 
 [[package]]
 name = "crossusage-core"
-version = "1.6.13"
+version = "1.6.14"
 dependencies = [
  "aes",
  "aes-gcm",

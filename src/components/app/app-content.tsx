@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { SettingsPage, type ProviderAccountCredentialInput } from "@/pages/settings"
 import type { SettingsPluginState } from "@/hooks/app/use-settings-plugin-list"
@@ -21,6 +22,7 @@ import type {
 
 type AppContentDerivedProps = {
   settingsPlugins: SettingsPluginState[]
+  customizeContent?: ReactNode
 }
 
 export type AppContentActionProps = {
@@ -68,6 +70,7 @@ export type AppContentProps = AppContentDerivedProps & AppContentActionProps
 
 export function AppContent({
   settingsPlugins,
+  customizeContent,
   onReorder,
   onToggle,
   onTrayLineToggle,
@@ -213,6 +216,7 @@ export function AppContent({
         onSetTrayReadout={onSetTrayReadout}
         onRefreshAll={onRefreshAll}
         cursorRequestsLineAvailable={cursorRequestsLineAvailable}
+        customizeContent={customizeContent}
       />
     </div>
   )

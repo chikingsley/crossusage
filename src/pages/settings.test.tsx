@@ -391,7 +391,7 @@ describe("SettingsPage", () => {
     await user.click(screen.getByRole("button", { name: "Add account" }))
     await user.click(screen.getByRole("button", { name: "Step-by-step: where to copy tokens (opens GitHub)" }))
     expect(openUrl).toHaveBeenCalledWith(
-      "https://github.com/barramee27/crossusage/blob/HEAD/docs/providers/multi-account-credentials.md"
+      "https://github.com/chikingsley/crossusage/blob/HEAD/docs/providers/multi-account-credentials.md"
     )
   })
 

@@ -492,9 +492,13 @@ describe("App", () => {
     await waitFor(() => expect(state.savePluginSettingsMock).toHaveBeenCalled())
     await waitFor(() => expect(state.migrateLegacyTraySettingsMock).toHaveBeenCalled())
     expect(screen.getByText("Alpha")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Dashboard" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Customize" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Dashboard" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Customize" })).not.toBeInTheDocument()
+    const settingsBtn = screen.getByRole("button", { name: "Settings" })
+    expect(settingsBtn).toBeInTheDocument()
+    await userEvent.click(settingsBtn)
+    expect(await screen.findByRole("button", { name: "Customize" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Close settings" })).toBeInTheDocument()
   })
 
   it("calls migrateLegacyTraySettings before loadMenubarIconStyle during bootstrap", async () => {
@@ -825,17 +829,24 @@ describe("App", () => {
     await waitFor(() => expect(state.traySetTitleMock).toHaveBeenCalledWith(null))
   })
 
-  it("covers about open/close callbacks", async () => {
+  it("opens and closes settings via gear icon, close button, and Escape", async () => {
     render(<App />)
 
-    // Open about via version button in footer (avoid matching About's "GitHub (CrossUsage)" link button)
-    await userEvent.click(await screen.findByRole("button", { name: /^CrossUsage / }))
-    await screen.findByRole("heading", { name: "CrossUsage" })
+    const settingsBtn = await screen.findByRole("button", { name: "Settings" })
+    await userEvent.click(settingsBtn)
+    expect(await screen.findByRole("button", { name: "Customize" })).toBeInTheDocument()
 
-    // Close about via ESC key
+    // Close via Escape back to Dashboard
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
     await waitFor(() => {
-      expect(screen.queryByRole("heading", { name: "CrossUsage" })).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Close settings" })).not.toBeInTheDocument()
+    })
+
+    // Reopen and close via explicit Close button
+    await userEvent.click(settingsBtn)
+    await userEvent.click(await screen.findByRole("button", { name: "Close settings" }))
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Close settings" })).not.toBeInTheDocument()
     })
   })
 

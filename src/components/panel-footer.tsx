@@ -1,9 +1,11 @@
 import { useMemo } from "react";
+import { Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AboutDialog } from "@/components/about-dialog";
 import { fireMotionShock } from "@/components/motion-field";
 import type { UpdateStatus } from "@/hooks/use-app-update";
 import { useNowTicker } from "@/hooks/use-now-ticker";
+import { cn } from "@/lib/utils";
 
 interface PanelFooterProps {
   version: string;
@@ -12,29 +14,27 @@ interface PanelFooterProps {
   onUpdateInstall: () => void;
   onUpdateCheck: () => void;
   onRefreshAll?: () => void;
+  settingsOpen?: boolean;
+  onToggleSettings?: () => void;
   showAbout: boolean;
   onShowAbout: () => void;
   onCloseAbout: () => void;
 }
 
-function VersionDisplay({
-  version,
+function UpdateStatusDisplay({
   updateStatus,
   onUpdateInstall,
   onUpdateCheck,
-  onVersionClick,
 }: {
-  version: string;
   updateStatus: UpdateStatus;
   onUpdateInstall: () => void;
   onUpdateCheck: () => void;
-  onVersionClick: () => void;
 }) {
   const { t } = useTranslation();
   switch (updateStatus.status) {
     case "downloading":
       return (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-[11px] text-muted-foreground">
           {updateStatus.progress >= 0
             ? t("footer.downloadingUpdate", { progress: updateStatus.progress })
             : t("footer.downloadingUpdatePending")}
@@ -46,14 +46,14 @@ function VersionDisplay({
           type="button"
           onClick={onUpdateInstall}
           title={t("footer.restartToInstall", { version: updateStatus.version })}
-          className="text-xs font-medium text-primary hover:text-primary/90 hover:underline underline-offset-2 transition-colors cursor-pointer text-left"
+          className="text-[11px] font-medium text-primary hover:text-primary/90 hover:underline underline-offset-2 transition-colors cursor-pointer text-left"
         >
           {t("footer.readyToUpdate")}
         </button>
       );
     case "installing":
       return (
-        <span className="text-xs text-muted-foreground">{t("footer.installing")}</span>
+        <span className="text-[11px] text-muted-foreground">{t("footer.installing")}</span>
       );
     case "error":
       if (updateStatus.message === "Update check failed") {
@@ -61,7 +61,7 @@ function VersionDisplay({
           <button
             type="button"
             onClick={onUpdateCheck}
-            className="text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             title={updateStatus.message}
           >
             {t("footer.updatesSoon")}
@@ -69,20 +69,12 @@ function VersionDisplay({
         );
       }
       return (
-        <span className="text-xs text-destructive" title={updateStatus.message}>
+        <span className="text-[11px] text-destructive" title={updateStatus.message}>
           {t("footer.updateFailed")}
         </span>
       );
     default:
-      return (
-        <button
-          type="button"
-          onClick={onVersionClick}
-          className="text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-        >
-          CrossUsage {version}
-        </button>
-      );
+      return null;
   }
 }
 
@@ -93,10 +85,12 @@ export function PanelFooter({
   onUpdateInstall,
   onUpdateCheck,
   onRefreshAll,
+  settingsOpen = false,
+  onToggleSettings,
   showAbout,
-  onShowAbout,
   onCloseAbout,
 }: PanelFooterProps) {
+  const { t } = useTranslation();
   const now = useNowTicker({
     enabled: Boolean(autoUpdateNextAt),
     resetKey: autoUpdateNextAt,
@@ -116,13 +110,30 @@ export function PanelFooter({
   return (
     <>
       <div className="flex justify-between items-center h-7 pt-1 border-t">
-        <VersionDisplay
-          version={version}
-          updateStatus={updateStatus}
-          onUpdateInstall={onUpdateInstall}
-          onUpdateCheck={onUpdateCheck}
-          onVersionClick={onShowAbout}
-        />
+        <div className="flex items-center gap-2 min-w-0">
+          {onToggleSettings ? (
+            <button
+              type="button"
+              onClick={onToggleSettings}
+              aria-label={t("modern.settings")}
+              aria-pressed={settingsOpen}
+              title={settingsOpen ? t("modern.dashboard") : t("modern.settings")}
+              className={cn(
+                "inline-flex items-center justify-center h-6 w-6 rounded-md transition-colors cursor-pointer shrink-0",
+                settingsOpen
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/60",
+              )}
+            >
+              <Settings className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          ) : null}
+          <UpdateStatusDisplay
+            updateStatus={updateStatus}
+            onUpdateInstall={onUpdateInstall}
+            onUpdateCheck={onUpdateCheck}
+          />
+        </div>
         {autoUpdateNextAt !== null && onRefreshAll ? (
           <button
             type="button"

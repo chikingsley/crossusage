@@ -153,9 +153,28 @@ describe("PanelFooter", () => {
     expect(screen.getByText("Installing…")).toBeTruthy()
   })
 
-  it("opens About dialog when clicking version in idle state", async () => {
+  it("toggles Settings via the bottom-left gear button and hides idle version text", async () => {
+    const onToggleSettings = vi.fn()
+    renderFooter({
+      version: "1.6.14",
+      autoUpdateNextAt: null,
+      updateStatus: idle,
+      onUpdateInstall: noop,
+      settingsOpen: false,
+      onToggleSettings,
+      ...footerProps,
+    })
+
+    expect(screen.queryByRole("button", { name: /^CrossUsage / })).toBeNull()
+    const settingsBtn = screen.getByRole("button", { name: "Settings" })
+    expect(settingsBtn).toHaveAttribute("aria-pressed", "false")
+    await userEvent.click(settingsBtn)
+    expect(onToggleSettings).toHaveBeenCalledTimes(1)
+  })
+
+  it("renders About dialog when showAbout is active and closes on Escape", async () => {
     function Harness() {
-      const [showAbout, setShowAbout] = useState(false)
+      const [showAbout, setShowAbout] = useState(true)
       return (
         <I18nProvider>
           <PanelFooter
@@ -173,7 +192,6 @@ describe("PanelFooter", () => {
     }
 
     render(<Harness />)
-    await userEvent.click(screen.getByRole("button", { name: /^CrossUsage / }))
     await screen.findByRole("heading", { name: "CrossUsage" })
 
     await userEvent.keyboard("{Escape}")

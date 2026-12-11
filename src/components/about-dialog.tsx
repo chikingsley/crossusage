@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { getIdentifier, getTauriVersion, getVersion } from "@tauri-apps/api/app";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -160,7 +161,16 @@ export function AboutDialog({ version, onClose }: AboutDialogProps) {
       className="absolute inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm rounded-xl"
       onClick={handleBackdropClick}
     >
-      <div className="bg-card rounded-lg border shadow-xl p-6 max-w-md w-full mx-4 text-center animate-in fade-in zoom-in-95 duration-200 max-h-[min(90vh,520px)] flex flex-col min-h-0">
+      <div className="relative bg-card rounded-lg border shadow-xl p-6 max-w-md w-full mx-4 text-center animate-in fade-in zoom-in-95 duration-200 max-h-[min(90vh,520px)] flex flex-col min-h-0">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          title="Close"
+          className="absolute top-3 right-3 inline-flex items-center justify-center h-6 w-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+        >
+          <X className="h-4 w-4" aria-hidden />
+        </button>
         <img
           src="/icon.png"
           alt={APP_DISPLAY_NAME}

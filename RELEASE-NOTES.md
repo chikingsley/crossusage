@@ -1,5 +1,5 @@
-## CrossUsage 1.6.13
+## CrossUsage 1.6.14
 
-- Fixed Modern UI progress bars in `"left"` display mode so bars render as draining fuel gauges (`% left`) matching the even-pace white tick (`% time left`), while `"used"` mode continues to fill left-to-right alongside `% elapsed`.
-- Applied green / yellow / red pace colors consistently across all paced quota meters (including Antigravity, where fixed brand blue previously masked pace status) and rendered untouched `100% left` full tanks in green with visible pace ticks.
-- Added hover pace tooltips on progress bars showing what the white tick represents, ahead/behind delta vs. even pace, projected reset level or run-out ETA, and current vs. safe burn rate.
+- Removed the top `Dashboard / Customize / Settings` nav bar on the Dashboard and replaced the bottom-left version text with a compact Settings gear icon button.
+- Folded Customize directly into the Settings tab strip (`General | Customize | Tray | Look | Providers | More`) with clear `← Dashboard` and `✕` close buttons (plus `Escape` support) and automatic roomy window height while Settings is open.
+- Updated fork metadata (`chikingsley/crossusage`) and added explicit close buttons to About / Release Notes dialogs.

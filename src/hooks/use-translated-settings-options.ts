@@ -71,6 +71,7 @@ export function useTranslatedSettingsOptions() {
       })),
       modernTabs: [
         { id: "general" as const, label: t("modern.settingsTabGeneral") },
+        { id: "customize" as const, label: t("modern.customize") },
         { id: "tray" as const, label: t("modern.settingsTabTray") },
         { id: "appearance" as const, label: t("modern.settingsTabLook") },
         { id: "providers" as const, label: t("modern.settingsTabProviders") },

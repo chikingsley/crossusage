@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { Loader2, ChevronRight, ExternalLink as ExternalLinkIcon } from "lucide-react"
+import { Loader2, ChevronRight, ExternalLink as ExternalLinkIcon, X } from "lucide-react"
 import { useChangelog } from "@/hooks/use-changelog"
 import { Button } from "@/components/ui/button"
 import { openUrl } from "@tauri-apps/plugin-opener"
@@ -210,6 +210,15 @@ export function ChangelogDialog({ currentVersion, onBack, onClose }: ChangelogDi
             </button>
             <h2 className="font-semibold text-sm tracking-tight">Release Notes</h2>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            title="Close"
+            className="p-1.5 hover:bg-muted rounded-md transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <X className="w-4 h-4" aria-hidden />
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 custom-scrollbar overflow-x-hidden">

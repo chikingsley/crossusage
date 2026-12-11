@@ -28,14 +28,21 @@ describe("AboutDialog", () => {
     expect(screen.getByText("CrossUsage")).toBeInTheDocument()
     expect(screen.getByText("v1.2.3")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /GitHub/ })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "barramee27" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "chikingsley" })).toBeInTheDocument()
   })
 
   it("opens fork maintainer GitHub profile on click", async () => {
     render(<AboutDialog version="1.2.3" onClose={() => {}} />)
 
-    await userEvent.click(screen.getByRole("button", { name: "barramee27" }))
-    expect(openerState.openUrlMock).toHaveBeenCalledWith("https://github.com/barramee27")
+    await userEvent.click(screen.getByRole("button", { name: "chikingsley" }))
+    expect(openerState.openUrlMock).toHaveBeenCalledWith("https://github.com/chikingsley")
+  })
+
+  it("closes on Close button click", async () => {
+    const onClose = vi.fn()
+    render(<AboutDialog version="1.2.3" onClose={onClose} />)
+    await userEvent.click(screen.getByRole("button", { name: "Close" }))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it("closes on Escape", async () => {

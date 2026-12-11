@@ -1381,6 +1381,7 @@ interface SettingsPageProps {
   cursorRequestsLineAvailable: boolean | null;
   onSetTrayReadout: (pluginId: string, lineLabel: string) => void;
   onRefreshAll?: () => void;
+  customizeContent?: ReactNode;
 }
 
 export function SettingsPage({
@@ -1441,6 +1442,7 @@ export function SettingsPage({
   cursorRequestsLineAvailable,
   onSetTrayReadout,
   onRefreshAll,
+  customizeContent,
 }: SettingsPageProps) {
   const { t } = useTranslation();
   const {
@@ -1454,8 +1456,12 @@ export function SettingsPage({
     menubarIconOptions,
     modernTabs,
   } = useTranslatedSettingsOptions();
-  type ModernSettingsTab = "general" | "tray" | "appearance" | "providers" | "advanced";
+  type ModernSettingsTab = "general" | "customize" | "tray" | "appearance" | "providers" | "advanced";
   const [modernTab, setModernTab] = useState<ModernSettingsTab>("general");
+  const visibleModernTabs = useMemo(
+    () => (customizeContent ? modernTabs : modernTabs.filter((tab) => tab.id !== "customize")),
+    [customizeContent, modernTabs],
+  );
   const showModernSection = (tab: ModernSettingsTab | ModernSettingsTab[]) => {
     const tabs = Array.isArray(tab) ? tab : [tab];
     return tabs.includes(modernTab);
@@ -1653,19 +1659,20 @@ export function SettingsPage({
         className="flex gap-1 overflow-x-auto scrollbar-none sticky top-0 z-10 -mx-1 px-1 py-1 bg-background/90 backdrop-blur border-b border-border/40"
         aria-label="Settings sections"
       >
-        {modernTabs.map((tab) => (
+        {visibleModernTabs.map((tab) => (
           <Button
             key={tab.id}
             type="button"
             size="sm"
             variant={modernTab === tab.id ? "default" : "ghost"}
-            className="shrink-0"
+            className="shrink-0 h-7 px-2 text-xs"
             onClick={() => setModernTab(tab.id)}
           >
             {tab.label}
           </Button>
         ))}
       </nav>
+      {showModernSection("customize") && customizeContent ? customizeContent : null}
       {showModernSection("general") ? (
       <>
       <LanguageRegionSection
