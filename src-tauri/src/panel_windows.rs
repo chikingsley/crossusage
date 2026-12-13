@@ -1,9 +1,11 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 use crate::popover_platform;
 
+static HAS_ANCHORED: AtomicBool = AtomicBool::new(false);
 static LAST_SHOWN_AT: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
 static LAST_BLUR_HIDDEN_AT: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
 
@@ -45,10 +47,30 @@ fn consume_recent_blur_hide(window_ms: u64) -> bool {
     recent
 }
 
+fn should_anchor_on_show() -> bool {
+    let was_anchored = HAS_ANCHORED.swap(true, Ordering::SeqCst);
+    !crate::panel_is_pinned() || !was_anchored
+}
+
+pub fn apply_pinned(app_handle: &AppHandle, pinned: bool) {
+    if !pinned {
+        if let Some(window) = app_handle.get_webview_window("main")
+            && window.is_visible().unwrap_or(false)
+        {
+            popover_platform::move_main_near_tray(app_handle);
+            HAS_ANCHORED.store(true, Ordering::SeqCst);
+        } else {
+            HAS_ANCHORED.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
 fn show_and_anchor(app_handle: &AppHandle, window: &tauri::WebviewWindow) {
     mark_shown_now();
     let _ = window.show();
-    popover_platform::move_main_near_tray(app_handle);
+    if should_anchor_on_show() {
+        popover_platform::move_main_near_tray(app_handle);
+    }
     let _ = window.set_focus();
     crate::emit_panel_visibility(app_handle, true);
 }
@@ -103,14 +125,15 @@ pub fn init(app_handle: &tauri::AppHandle) -> tauri::Result<()> {
                 crate::emit_panel_visibility(&handle, false);
             }
             tauri::WindowEvent::Resized(_) => {
-                if let Some(w) = handle.get_webview_window("main")
+                if !crate::panel_is_pinned()
+                    && let Some(w) = handle.get_webview_window("main")
                     && w.is_visible().unwrap_or(false)
                 {
                     popover_platform::move_main_near_tray(&handle);
                 }
             }
             tauri::WindowEvent::Focused(false) => {
-                if recently_shown(200) {
+                if crate::panel_is_pinned() || recently_shown(200) {
                     return;
                 }
                 if let Ok(mut guard) = last_blur_hidden_lock().lock() {

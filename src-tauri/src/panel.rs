@@ -1,7 +1,28 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, Position, Size};
 use tauri_nspanel::{
     CollectionBehavior, ManagerExt, PanelLevel, StyleMask, WebviewWindowExt, tauri_panel,
 };
+
+static HAS_POSITIONED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn should_reposition_on_show() -> bool {
+    let was_positioned = HAS_POSITIONED.swap(true, Ordering::SeqCst);
+    !crate::panel_is_pinned() || !was_positioned
+}
+
+pub fn apply_pinned(app_handle: &AppHandle, pinned: bool) {
+    if !pinned {
+        if let Ok(panel) = app_handle.get_webview_panel("main")
+            && panel.is_visible()
+        {
+            position_panel_from_tray(app_handle);
+            HAS_POSITIONED.store(true, Ordering::SeqCst);
+        } else {
+            HAS_POSITIONED.store(false, Ordering::SeqCst);
+        }
+    }
+}
 
 fn monitor_contains_physical_point(
     origin_x: f64,
@@ -112,7 +133,9 @@ fn position_panel_from_tray(app_handle: &AppHandle) {
 pub fn show_panel(app_handle: &AppHandle) {
     if let Some(panel) = get_or_init_panel!(app_handle) {
         panel.show_and_make_key();
-        position_panel_from_tray(app_handle);
+        if should_reposition_on_show() {
+            position_panel_from_tray(app_handle);
+        }
         crate::emit_panel_visibility(app_handle, true);
     }
 }
@@ -131,7 +154,9 @@ pub fn toggle_panel(app_handle: &AppHandle) {
     } else {
         log::debug!("toggle_panel: showing panel");
         panel.show_and_make_key();
-        position_panel_from_tray(app_handle);
+        if should_reposition_on_show() {
+            position_panel_from_tray(app_handle);
+        }
         crate::emit_panel_visibility(app_handle, true);
     }
 }
@@ -181,6 +206,9 @@ pub fn init(app_handle: &tauri::AppHandle) -> tauri::Result<()> {
 
     let handle = app_handle.clone();
     event_handler.window_did_resign_key(move |_notification| {
+        if crate::panel_is_pinned() {
+            return;
+        }
         if let Ok(panel) = handle.get_webview_panel("main") {
             panel.hide();
         }

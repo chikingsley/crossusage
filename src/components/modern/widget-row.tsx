@@ -209,8 +209,12 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
   const progressTrack = (
     <div className="relative">
       <div
+        data-slot="progress-track"
         className={cn(
-          "relative rounded-full bg-muted dark:bg-white/[0.10] overflow-hidden",
+          "relative rounded-full overflow-hidden",
+          data.isLimitReached
+            ? "bg-red-500/15 dark:bg-red-500/20 ring-1 ring-inset ring-red-500/45"
+            : "bg-muted dark:bg-white/[0.10]",
           compact ? "h-1.5" : "h-2",
         )}
       >
@@ -240,10 +244,24 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
   const paceTooltip = data.paceTooltip ?? null
 
   return (
-    <div className={cn(compact ? "py-1" : "py-2", className)}>
+    <div
+      data-limit-reached={data.isLimitReached ? "true" : undefined}
+      className={cn(
+        compact ? "py-1" : "py-2",
+        data.isLimitReached &&
+          (compact
+            ? "-mx-1.5 px-1.5 rounded-md bg-red-500/[0.08] dark:bg-red-500/[0.12]"
+            : "-mx-2 px-2 rounded-md bg-red-500/[0.08] dark:bg-red-500/[0.12]"),
+        className,
+      )}
+    >
       <div className={cn("flex items-center gap-2", compact ? "mb-1 text-xs" : "mb-1.5 text-sm")}>
         <span className="font-medium text-foreground truncate flex-1">{data.label}</span>
-        {data.isBurningFast && !data.isLimitReached ? (
+        {data.isLimitReached ? (
+          <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-red-500/20 text-red-600 dark:text-red-300 border border-red-500/40 shrink-0">
+            Limit reached
+          </span>
+        ) : data.isBurningFast ? (
           <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-red-500/15 text-red-600 dark:text-red-300 border border-red-500/30 shrink-0">
             Burning fast
           </span>
@@ -257,7 +275,12 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
             {data.textSecondary}
           </span>
         ) : null}
-        <span className="font-semibold text-foreground tabular-nums shrink-0">
+        <span
+          className={cn(
+            "font-semibold tabular-nums shrink-0",
+            data.isLimitReached ? "text-red-600 dark:text-red-400" : "text-foreground",
+          )}
+        >
           {data.textValue ? <MotionNumber value={data.textValue} className="motion-number" /> : null}
         </span>
       </div>

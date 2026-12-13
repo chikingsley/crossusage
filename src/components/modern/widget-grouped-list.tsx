@@ -1,4 +1,3 @@
-import { Flame } from "lucide-react"
 import type { PluginMeta } from "@/lib/plugin-types"
 import { metricIdPrefix, parseMetricId } from "@/lib/metric-id"
 import { ProviderIcon } from "@/components/provider-icon"
@@ -26,28 +25,6 @@ type WidgetGroupedListProps = {
   onFocusProvider?: (pluginId: string) => void
 }
 
-export function collectBurningFastMetrics(groups: ProviderWidgetGroup[]): Array<{
-  group: ProviderWidgetGroup
-  metric: WidgetData
-}> {
-  const seen = new Set<string>()
-  const items: Array<{ group: ProviderWidgetGroup; metric: WidgetData }> = []
-  for (const group of groups) {
-    for (const metric of group.metrics) {
-      if (!metric.bounded || !metric.isBurningFast || metric.isLimitReached) continue
-      if (seen.has(metric.metricId)) continue
-      seen.add(metric.metricId)
-      items.push({ group, metric })
-    }
-  }
-  items.sort((a, b) => {
-    const at = a.metric.projectedExhaustAtMs ?? Number.POSITIVE_INFINITY
-    const bt = b.metric.projectedExhaustAtMs ?? Number.POSITIVE_INFINITY
-    return at - bt
-  })
-  return items
-}
-
 export function WidgetGroupedList({ groups, compact, className, onRefreshPlugin, onFocusProvider }: WidgetGroupedListProps) {
   if (groups.length === 0) {
     return (
@@ -57,74 +34,8 @@ export function WidgetGroupedList({ groups, compact, className, onRefreshPlugin,
     )
   }
 
-  const burningFast = collectBurningFastMetrics(groups)
-
   return (
     <div className={cn(compact ? "space-y-1.5" : "space-y-2.5", className)}>
-      {burningFast.length > 0 ? (
-        <section
-          aria-label="Burning Fast"
-          className={cn(
-            "border border-red-500/40 bg-red-500/[0.06] dark:bg-red-500/[0.10] overflow-hidden motion-card shadow-xs dark:shadow-none",
-            compact ? "rounded-lg" : "rounded-xl",
-          )}
-        >
-          <header
-            className={cn(
-              "flex items-center border-b border-red-500/25 bg-red-500/[0.09] dark:bg-red-500/[0.14]",
-              compact ? "gap-1.5 px-2.5 py-1" : "gap-2 px-3.5 py-2.5",
-            )}
-          >
-            <Flame
-              className={cn("shrink-0 text-red-500 dark:text-red-400", compact ? "h-3.5 w-3.5" : "h-4 w-4")}
-              aria-hidden
-            />
-            <h3 className={cn("font-semibold truncate flex-1 text-foreground", compact ? "text-xs" : "text-base")}>
-              Burning Fast
-            </h3>
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-red-500/15 text-red-600 dark:text-red-300 tabular-nums shrink-0">
-              {burningFast.length}
-            </span>
-          </header>
-          <div className={cn("divide-y divide-red-500/15", compact ? "px-2.5 py-0.5" : "px-3.5 py-1.5")}>
-            {burningFast.map(({ group, metric }) => {
-              const providerLabel = group.instanceLabel
-                ? `${group.name} (${group.instanceLabel})`
-                : group.name
-              return (
-                <button
-                  key={`burning-${metric.metricId}`}
-                  type="button"
-                  onClick={onFocusProvider ? () => onFocusProvider(group.pluginId) : undefined}
-                  title={metric.paceComparisonText ?? metric.burningFastSummary ?? undefined}
-                  className={cn(
-                    "w-full flex items-baseline justify-between gap-2 text-left py-1 rounded-sm",
-                    compact ? "text-xs" : "text-sm",
-                    onFocusProvider ? "cursor-pointer hover:bg-red-500/10" : "",
-                  )}
-                >
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-medium text-foreground">
-                      {providerLabel} · {metric.label}
-                    </span>
-                    {metric.burningFastSummary ? (
-                      <span className="text-red-600 dark:text-red-300 font-medium">
-                        {" · "}
-                        {metric.burningFastSummary}
-                      </span>
-                    ) : null}
-                  </span>
-                  {metric.textValue ? (
-                    <span className="tabular-nums font-medium shrink-0 text-foreground">
-                      {metric.textValue}
-                    </span>
-                  ) : null}
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      ) : null}
       {groups.map((group, index) => (
         <ProviderCard
           key={group.pluginId}

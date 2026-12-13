@@ -40,6 +40,7 @@ import {
   saveReduceAnimations,
   resetAllUserPreferences,
   DEFAULT_GLOBAL_SHORTCUT,
+  DEFAULT_PANEL_PINNED,
   DEFAULT_START_ON_LOGIN,
   type AutoUpdateIntervalMinutes,
   type DisplayMode,
@@ -75,6 +76,7 @@ import { formatOsDiagnosticsLine, type OsDiagnosticsPayload } from "@/lib/os-dia
 import { cn } from "@/lib/utils";
 import { TrayReadoutDialog, type TrayReadoutDialogState } from "@/components/tray-readout-dialog";
 import { useAppPreferencesStore } from "@/stores/app-preferences-store";
+import { useAppUiStore } from "@/stores/app-ui-store";
 import { fireMotionShock } from "@/components/motion-field";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { multiAccountCredentialsGuideUrl } from "@/lib/docs-links";
@@ -746,12 +748,18 @@ function ResetAllSettingsSection({ onResetComplete }: { onResetComplete: () => v
     try {
       await resetAllUserPreferences();
       resetState();
+      useAppUiStore.getState().setPanelPinned(DEFAULT_PANEL_PINNED);
       onResetComplete();
       if (isTauri()) {
         try {
           await invoke("update_global_shortcut", { shortcut: DEFAULT_GLOBAL_SHORTCUT });
         } catch (e) {
           console.error("update global shortcut after reset:", e);
+        }
+        try {
+          await invoke("set_panel_pinned", { pinned: DEFAULT_PANEL_PINNED });
+        } catch (e) {
+          console.error("reset panel pinned:", e);
         }
       }
       await hydrateModernLayoutStore();

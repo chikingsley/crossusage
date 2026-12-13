@@ -91,6 +91,7 @@ const LEGACY_TRAY_SHOW_PERCENTAGE_KEY = "trayShowPercentage";
 const GLOBAL_SHORTCUT_KEY = "globalShortcut";
 const START_ON_LOGIN_KEY = "startOnLogin";
 const START_HIDDEN_KEY = "startHidden";
+const PANEL_PINNED_KEY = "panelPinned";
 export const USAGE_ALERT_ENABLED_KEY = "usageAlertEnabled";
 export const USAGE_ALERT_THRESHOLD_KEY = "usageAlertThreshold";
 export const USAGE_ALERT_CUSTOM_THRESHOLD_KEY = "usageAlertCustomThreshold";
@@ -121,6 +122,7 @@ export const DEFAULT_GLOBAL_SHORTCUT: GlobalShortcut = null;
 export const DEFAULT_START_ON_LOGIN = false;
 /** Off keeps the current Windows/Linux behavior: the main window opens on launch. */
 export const DEFAULT_START_HIDDEN = false;
+export const DEFAULT_PANEL_PINNED = false;
 export const DEFAULT_USAGE_ALERT_ENABLED = false;
 export const DEFAULT_USAGE_ALERT_THRESHOLD: UsageAlertThreshold = 20;
 export const DEFAULT_USAGE_ALERT_CUSTOM_THRESHOLD: number | null = null;
@@ -858,6 +860,17 @@ export async function saveStartHidden(value: boolean): Promise<void> {
   await store.save();
 }
 
+export async function loadPanelPinned(): Promise<boolean> {
+  const stored = await store.get<unknown>(PANEL_PINNED_KEY);
+  if (typeof stored === "boolean") return stored;
+  return DEFAULT_PANEL_PINNED;
+}
+
+export async function savePanelPinned(value: boolean): Promise<void> {
+  await store.set(PANEL_PINNED_KEY, value);
+  await store.save();
+}
+
 export function isUsageAlertThreshold(value: unknown): value is UsageAlertThreshold {
   return value === "custom" || (typeof value === "number" && [10, 20, 30].includes(value));
 }
@@ -1098,6 +1111,7 @@ export async function resetAllUserPreferences(): Promise<void> {
   await store.set(GLOBAL_SHORTCUT_KEY, DEFAULT_GLOBAL_SHORTCUT);
   await store.set(START_ON_LOGIN_KEY, DEFAULT_START_ON_LOGIN);
   await store.set(START_HIDDEN_KEY, DEFAULT_START_HIDDEN);
+  await store.set(PANEL_PINNED_KEY, DEFAULT_PANEL_PINNED);
   await store.set(USAGE_ALERT_ENABLED_KEY, DEFAULT_USAGE_ALERT_ENABLED);
   await store.set(USAGE_ALERT_THRESHOLD_KEY, DEFAULT_USAGE_ALERT_THRESHOLD);
   await store.set(USAGE_ALERT_CUSTOM_THRESHOLD_KEY, DEFAULT_USAGE_ALERT_CUSTOM_THRESHOLD);

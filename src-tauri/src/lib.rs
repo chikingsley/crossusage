@@ -22,13 +22,13 @@ mod popover_platform;
 mod tray;
 #[cfg(target_os = "linux")]
 mod tray_linux;
-mod tray_hover;
 #[cfg(target_os = "macos")]
 mod webkit_config;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
@@ -46,6 +46,29 @@ use uuid::Uuid;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 const GLOBAL_SHORTCUT_STORE_KEY: &str = "globalShortcut";
+const PANEL_PINNED_STORE_KEY: &str = "panelPinned";
+static PANEL_PINNED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn panel_is_pinned() -> bool {
+    PANEL_PINNED.load(Ordering::Relaxed)
+}
+
+fn panel_pinned_from_setting(value: Option<&serde_json::Value>) -> bool {
+    matches!(value, Some(serde_json::Value::Bool(true)))
+}
+
+fn load_panel_pinned(app: &tauri::AppHandle) -> bool {
+    use tauri_plugin_store::StoreExt;
+
+    match app.store("settings.json") {
+        Ok(store) => panel_pinned_from_setting(store.get(PANEL_PINNED_STORE_KEY).as_ref()),
+        Err(error) => {
+            log::warn!("panelPinned: settings store unavailable ({error}); defaulting to unpinned");
+            false
+        }
+    }
+}
+
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 const START_HIDDEN_STORE_KEY: &str = "startHidden";
 
@@ -470,6 +493,18 @@ fn is_panel_visible(app_handle: tauri::AppHandle) -> bool {
             .and_then(|window| window.is_visible().ok())
             .unwrap_or(false)
     }
+}
+
+#[tauri::command]
+fn is_panel_pinned() -> bool {
+    panel_is_pinned()
+}
+
+#[tauri::command]
+fn set_panel_pinned(app_handle: tauri::AppHandle, pinned: bool) -> bool {
+    PANEL_PINNED.store(pinned, Ordering::Relaxed);
+    panel::apply_pinned(&app_handle, pinned);
+    pinned
 }
 
 #[tauri::command]
@@ -1370,21 +1405,6 @@ fn update_tray_usage_summary(summary: String) {
 }
 
 #[tauri::command]
-fn set_tray_hover_model(app: tauri::AppHandle, model: tray_hover::TrayHoverModel) {
-    tray_hover::set_model(&app, model);
-}
-
-#[tauri::command]
-fn set_tray_hover_size(app: tauri::AppHandle, width: f64, height: f64) {
-    tray_hover::set_size(&app, width, height);
-}
-
-#[tauri::command]
-fn tray_hover_model() -> tray_hover::TrayHoverModel {
-    tray_hover::model()
-}
-
-#[tauri::command]
 fn get_support_bundle_json(app_handle: tauri::AppHandle) -> Result<serde_json::Value, String> {
     support_bundle::build_support_bundle(&app_handle)
 }
@@ -1692,6 +1712,8 @@ pub fn run() {
             init_panel,
             hide_panel,
             is_panel_visible,
+            is_panel_pinned,
+            set_panel_pinned,
             set_liquid_glass_enabled,
             open_devtools,
             start_probe_batch,
@@ -1714,9 +1736,6 @@ pub fn run() {
             usage_alert_sound::play_usage_alert_sound,
             get_os_diagnostics,
             update_tray_usage_summary,
-            set_tray_hover_model,
-            set_tray_hover_size,
-            tray_hover_model,
             set_tray_restart_label,
             update_global_shortcut,
             get_remote_host_config,
@@ -1779,6 +1798,8 @@ pub fn run() {
             }));
 
             tray::create(app.handle())?;
+
+            PANEL_PINNED.store(load_panel_pinned(app.handle()), Ordering::Relaxed);
 
             // Main window defaults to `visible: false` in `tauri.conf.json`. Windows and Linux
             // show it here unless `startHidden` is set, so a first launch is visible without
@@ -1851,9 +1872,9 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        format_probe_display_name, DAILY_ACTIVE_TRACKED_DAY_KEY, resolve_cursor_usage_stats_target,
-        seconds_until_next_utc_day, should_show_main_window_on_launch, should_track_daily_active,
-        start_hidden_from_setting,
+        format_probe_display_name, panel_pinned_from_setting, DAILY_ACTIVE_TRACKED_DAY_KEY,
+        resolve_cursor_usage_stats_target, seconds_until_next_utc_day,
+        should_show_main_window_on_launch, should_track_daily_active, start_hidden_from_setting,
     };
     use chrono::TimeZone;
     use crossusage_core::provider_accounts::{self, ProviderAccount, ProviderCredential};
@@ -2015,6 +2036,16 @@ mod tests {
         let value = serde_json::Value::String("yes".to_string());
         assert!(!start_hidden_from_setting(Some(&value)));
         assert!(should_show_main_window_on_launch(false));
+    }
+
+    #[test]
+    fn panel_pinned_defaults_false_and_honors_true() {
+        assert!(!panel_pinned_from_setting(None));
+        assert!(!panel_pinned_from_setting(Some(&serde_json::Value::Bool(false))));
+        assert!(!panel_pinned_from_setting(Some(&serde_json::Value::String(
+            "yes".to_string(),
+        ))));
+        assert!(panel_pinned_from_setting(Some(&serde_json::Value::Bool(true))));
     }
 
     #[test]

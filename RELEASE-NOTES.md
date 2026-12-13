@@ -1,5 +1,5 @@
-## CrossUsage 1.6.14
+## CrossUsage 1.6.15
 
-- Removed the top `Dashboard / Customize / Settings` nav bar on the Dashboard and replaced the bottom-left version text with a compact Settings gear icon button.
-- Folded Customize directly into the Settings tab strip (`General | Customize | Tray | Look | Providers | More`) with clear `← Dashboard` and `✕` close buttons (plus `Escape` support) and automatic roomy window height while Settings is open.
-- Updated fork metadata (`chikingsley/crossusage`) and added explicit close buttons to About / Release Notes dialogs.
+- Made limit-reached (`0% left` / `100%`) rows unmistakable with a `Limit reached` badge, red value readout, subtle red row highlight, and a red-ringed empty progress track.
+- Added a `Pin window` toggle in the footer (persisted across restarts) that keeps CrossUsage open when clicking away or pressing `Escape`, enables dragging via the footer bar when pinned, and preserves your parked window position.
+- Removed the top `Burning Fast` summary box from the dashboard (keeping per-row pace indicators and hover tooltips) and removed the Windows tray hover popup window.

@@ -654,6 +654,9 @@ describe("SettingsPage", () => {
       expect(tauriMocks.invoke).toHaveBeenCalledWith("update_global_shortcut", {
         shortcut: null,
       })
+      expect(tauriMocks.invoke).toHaveBeenCalledWith("set_panel_pinned", {
+        pinned: false,
+      })
     })
   })
 

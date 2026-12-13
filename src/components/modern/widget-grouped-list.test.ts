@@ -1,5 +1,7 @@
+import { createElement } from "react"
+import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
-import { buildProviderWidgetGroups, collectBurningFastMetrics } from "@/components/modern/widget-grouped-list"
+import { WidgetGroupedList, buildProviderWidgetGroups } from "@/components/modern/widget-grouped-list"
 import { metricId } from "@/lib/metric-id"
 import type { PluginMeta } from "@/lib/plugin-types"
 import type { WidgetData } from "@/lib/widget-data"
@@ -56,6 +58,7 @@ describe("buildProviderWidgetGroups", () => {
       textSecondary: null,
       paceStatus: null,
       paceDetail: null,
+      isLimitReached: false,
     }
     const groups = buildProviderWidgetGroups({
       placedMetricIds: [liveWeeklyId, deadSparkId],
@@ -69,48 +72,43 @@ describe("buildProviderWidgetGroups", () => {
     expect(groups[0]?.metrics.map((m) => m.label)).toEqual(["Weekly"])
   })
 
-  it("collects and sorts Burning Fast metrics by earliest exhaustion", () => {
-    const makeMetric = (id: string, label: string, isBurningFast: boolean, projectedExhaustAtMs: number | null, isLimitReached = false): WidgetData => ({
-      metricId: id,
-      label,
-      displayName: label,
+  it("renders provider cards without a top Burning Fast summary box even when metrics burn fast", () => {
+    const burningMetric: WidgetData = {
+      metricId: "opencode-go::Monthly",
+      label: "Monthly",
+      displayName: "OpenCode Go",
       kind: "progress",
       bounded: true,
-      used: isLimitReached ? 100 : 70,
+      used: 73,
       limit: 100,
       resetsAt: null,
       periodDurationMs: null,
-      textValue: isLimitReached ? "100%" : "70%",
-      textSecondary: null,
+      textValue: "27% left",
+      textSecondary: "Resets in 16d",
       paceStatus: "behind",
       paceDetail: null,
-      isBurningFast,
-      projectedExhaustAtMs,
-      isLimitReached,
-    })
+      isBurningFast: true,
+      burningFastSummary: "Runs out Thu 10:00 PM (12d early)",
+      projectedExhaustAtMs: 1000,
+      isLimitReached: false,
+    }
 
-    const collected = collectBurningFastMetrics([
-      {
-        pluginId: "claude",
-        name: "Claude",
-        metrics: [
-          makeMetric("claude:Weekly", "Weekly", true, 2000),
-          makeMetric("claude:Fable", "Fable", true, 500, true), // used up -> excluded
+    render(
+      createElement(WidgetGroupedList, {
+        groups: [
+          {
+            pluginId: "opencode-go",
+            name: "OpenCode Go",
+            metrics: [burningMetric],
+          },
         ],
-      },
-      {
-        pluginId: "antigravity-cli",
-        name: "Antigravity CLI",
-        metrics: [
-          makeMetric("antigravity-cli:Weekly", "Weekly", true, 1000),
-          makeMetric("antigravity-cli:Session", "Session", false, null),
-        ],
-      },
-    ])
+      }),
+    )
 
-    expect(collected.map((item) => item.metric.metricId)).toEqual([
-      "antigravity-cli:Weekly",
-      "claude:Weekly",
-    ])
+    expect(screen.queryByRole("region", { name: "Burning Fast" })).toBeNull()
+    expect(screen.queryByText("Burning Fast")).toBeNull()
+    expect(screen.getByText("OpenCode Go")).toBeInTheDocument()
+    expect(screen.getByText("Monthly")).toBeInTheDocument()
+    expect(screen.getByText("Burning fast")).toBeInTheDocument()
   })
 })

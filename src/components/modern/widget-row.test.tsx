@@ -174,4 +174,56 @@ describe("WidgetRow", () => {
     )
     expect(container.querySelector('[data-slot="tooltip-trigger"]')).toBeTruthy()
   })
+
+  it("highlights limit-reached rows clearly in left mode even with a 0%-width fill bar", () => {
+    const { container } = render(
+      <WidgetRow
+        data={meter({
+          used: 100,
+          limit: 100,
+          displayMode: "left",
+          textValue: "0% left",
+          isLimitReached: true,
+        })}
+      />,
+    )
+    const root = container.firstElementChild as HTMLElement
+    const track = container.querySelector<HTMLElement>('[data-slot="progress-track"]')
+    const fill = container.querySelector<HTMLElement>('[data-slot="progress-fill"]')
+    const badge = screen.getByText("Limit reached")
+    const value = screen.getByText("0% left")
+
+    expect(root.getAttribute("data-limit-reached")).toBe("true")
+    expect(badge).toBeInTheDocument()
+    expect(value.closest("span.tabular-nums")?.className).toContain("text-red-600")
+    expect(fill?.style.width).toBe("0%")
+    expect(track?.className).toContain("bg-red-500/15")
+    expect(track?.className).toContain("ring-red-500/45")
+  })
+
+  it("highlights limit-reached rows clearly in used mode", () => {
+    const { container } = render(
+      <WidgetRow
+        compact
+        data={meter({
+          used: 100,
+          limit: 100,
+          displayMode: "used",
+          textValue: "100%",
+          isLimitReached: true,
+        })}
+      />,
+    )
+    const root = container.firstElementChild as HTMLElement
+    const track = container.querySelector<HTMLElement>('[data-slot="progress-track"]')
+    const fill = container.querySelector<HTMLElement>('[data-slot="progress-fill"]')
+    const value = screen.getByText("100%")
+
+    expect(root.getAttribute("data-limit-reached")).toBe("true")
+    expect(screen.getByText("Limit reached")).toBeInTheDocument()
+    expect(value.closest("span.tabular-nums")?.className).toContain("text-red-600")
+    expect(fill?.style.width).toBe("100%")
+    expect(track?.className).toContain("bg-red-500/15")
+    expect(track?.className).toContain("ring-red-500/45")
+  })
 })

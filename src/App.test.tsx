@@ -32,6 +32,8 @@ const state = vi.hoisted(() => ({
   saveGlobalShortcutMock: vi.fn(),
   loadStartHiddenMock: vi.fn(),
   saveStartHiddenMock: vi.fn(),
+  loadPanelPinnedMock: vi.fn(),
+  savePanelPinnedMock: vi.fn(),
   loadStartOnLoginMock: vi.fn(),
   saveStartOnLoginMock: vi.fn(),
   loadShowAccountIdentityMock: vi.fn(),
@@ -293,6 +295,8 @@ vi.mock("@/lib/settings", async () => {
     saveGlobalShortcut: state.saveGlobalShortcutMock,
     loadStartHidden: state.loadStartHiddenMock,
     saveStartHidden: state.saveStartHiddenMock,
+    loadPanelPinned: state.loadPanelPinnedMock,
+    savePanelPinned: state.savePanelPinnedMock,
     loadStartOnLogin: state.loadStartOnLoginMock,
     saveStartOnLogin: state.saveStartOnLoginMock,
     loadShowAccountIdentity: state.loadShowAccountIdentityMock,
@@ -340,6 +344,8 @@ describe("App", () => {
     state.saveGlobalShortcutMock.mockReset()
     state.loadStartHiddenMock.mockReset()
     state.saveStartHiddenMock.mockReset()
+    state.loadPanelPinnedMock.mockReset()
+    state.savePanelPinnedMock.mockReset()
     state.loadStartOnLoginMock.mockReset()
     state.saveStartOnLoginMock.mockReset()
     state.loadShowAccountIdentityMock.mockReset()
@@ -384,6 +390,8 @@ describe("App", () => {
     state.saveGlobalShortcutMock.mockResolvedValue(undefined)
     state.loadStartHiddenMock.mockResolvedValue(false)
     state.saveStartHiddenMock.mockResolvedValue(undefined)
+    state.loadPanelPinnedMock.mockResolvedValue(false)
+    state.savePanelPinnedMock.mockResolvedValue(undefined)
     state.loadStartOnLoginMock.mockResolvedValue(false)
     state.saveStartOnLoginMock.mockResolvedValue(undefined)
     state.loadShowAccountIdentityMock.mockResolvedValue(true)
@@ -409,6 +417,7 @@ describe("App", () => {
     state.resolveResourceMock.mockResolvedValue("/resource/icons/tray-icon.png")
     state.invokeMock.mockImplementation(async (cmd: string) => {
       if (cmd === "get_platform") return "macos"
+      if (cmd === "is_panel_pinned") return false
       if (cmd === "list_provider_accounts") return []
       if (cmd === "get_os_diagnostics") {
         return { family: "macos", arch: "aarch64", distro: null, kernel: null }
@@ -1725,7 +1734,7 @@ describe("App", () => {
     }
   })
 
-  it("includes all enabled providers in tray hover/tooltip even when pinnedMetricIds only lists one", async () => {
+  it("includes all enabled providers in tray tooltip even when pinnedMetricIds only lists one", async () => {
     useModernLayoutStore.setState({
       ...EMPTY_MODERN_LAYOUT,
       hydrated: true,
@@ -1735,6 +1744,7 @@ describe("App", () => {
     })
     state.invokeMock.mockImplementation(async (cmd: string) => {
       if (cmd === "get_platform") return "macos"
+      if (cmd === "is_panel_pinned") return false
       if (cmd === "list_provider_accounts") return []
       if (cmd === "list_plugins") {
         return [
@@ -1784,5 +1794,36 @@ describe("App", () => {
       },
       { timeout: 3000 },
     )
+  })
+
+  it("toggles pin state via footer button, invokes set_panel_pinned, persists, and prevents Escape hide while pinned", async () => {
+    state.isTauriMock.mockReturnValue(true)
+    render(<App />)
+
+    await waitFor(() => expect(state.invokeMock).toHaveBeenCalledWith("is_panel_pinned"))
+
+    const pinButton = await screen.findByRole("button", { name: "Pin window" })
+    expect(pinButton).toHaveAttribute("aria-pressed", "false")
+
+    await userEvent.click(pinButton)
+
+    await waitFor(() => {
+      expect(pinButton).toHaveAttribute("aria-pressed", "true")
+      expect(state.invokeMock).toHaveBeenCalledWith("set_panel_pinned", { pinned: true })
+      expect(state.savePanelPinnedMock).toHaveBeenCalledWith(true)
+    })
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    expect(state.invokeMock).not.toHaveBeenCalledWith("hide_panel")
+
+    await userEvent.click(pinButton)
+    await waitFor(() => {
+      expect(pinButton).toHaveAttribute("aria-pressed", "false")
+      expect(state.invokeMock).toHaveBeenCalledWith("set_panel_pinned", { pinned: false })
+      expect(state.savePanelPinnedMock).toHaveBeenCalledWith(false)
+    })
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    await waitFor(() => expect(state.invokeMock).toHaveBeenCalledWith("hide_panel"))
   })
 })

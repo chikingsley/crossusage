@@ -172,6 +172,43 @@ describe("PanelFooter", () => {
     expect(onToggleSettings).toHaveBeenCalledTimes(1)
   })
 
+  it("renders pin toggle and enables drag region only when pinned", async () => {
+    const onTogglePin = vi.fn()
+    const { container, rerender } = renderFooter({
+      version: "1.6.14",
+      autoUpdateNextAt: null,
+      updateStatus: idle,
+      onUpdateInstall: noop,
+      panelPinned: false,
+      onTogglePin,
+      ...footerProps,
+    })
+
+    const pinBtn = screen.getByRole("button", { name: "Pin window" })
+    expect(pinBtn).toHaveAttribute("aria-pressed", "false")
+    expect(container.querySelector("[data-tauri-drag-region]")).toBeNull()
+
+    await userEvent.click(pinBtn)
+    expect(onTogglePin).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <I18nProvider>
+        <PanelFooter
+          version="1.6.14"
+          autoUpdateNextAt={null}
+          updateStatus={idle}
+          onUpdateInstall={noop}
+          panelPinned={true}
+          onTogglePin={onTogglePin}
+          {...footerProps}
+        />
+      </I18nProvider>,
+    )
+
+    expect(screen.getByRole("button", { name: "Pin window" })).toHaveAttribute("aria-pressed", "true")
+    expect(container.querySelector("[data-tauri-drag-region]")).toBeTruthy()
+  })
+
   it("renders About dialog when showAbout is active and closes on Escape", async () => {
     function Harness() {
       const [showAbout, setShowAbout] = useState(true)

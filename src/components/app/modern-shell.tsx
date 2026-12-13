@@ -27,7 +27,7 @@ import {
   providerOrderFromPluginSettings,
   migrateModernPlacedToTrayLines,
 } from "@/lib/modern-layout"
-import { savePluginSettings } from "@/lib/settings"
+import { savePanelPinned, savePluginSettings } from "@/lib/settings"
 import { resolveWidgetData } from "@/lib/widget-data"
 import { getProviderInstanceMeta } from "@/lib/settings"
 import { cn } from "@/lib/utils"
@@ -81,10 +81,12 @@ export function ModernShell({
     })),
   )
 
-  const { showAbout, setShowAbout } = useAppUiStore(
+  const { showAbout, setShowAbout, panelPinned, setPanelPinned } = useAppUiStore(
     useShallow((s) => ({
       showAbout: s.showAbout,
       setShowAbout: s.setShowAbout,
+      panelPinned: s.panelPinned,
+      setPanelPinned: s.setPanelPinned,
     })),
   )
 
@@ -126,10 +128,34 @@ export function ModernShell({
     })
   }, [setActiveView])
 
+  const togglePin = useCallback(() => {
+    const next = !panelPinned
+    setPanelPinned(next)
+    if (isTauri()) {
+      void invoke("set_panel_pinned", { pinned: next }).catch(console.error)
+    }
+    void savePanelPinned(next).catch(console.error)
+  }, [panelPinned, setPanelPinned])
+
   useEffect(() => {
     if (!isTauri()) return
     invoke("init_panel").catch(console.error)
   }, [])
+
+  useEffect(() => {
+    if (!isTauri()) return
+    let cancelled = false
+    void invoke<boolean>("is_panel_pinned")
+      .then((pinned) => {
+        if (!cancelled) {
+          setPanelPinned(Boolean(pinned))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [setPanelPinned])
 
   useEffect(() => {
     if (showAbout) return
@@ -140,13 +166,13 @@ export function ModernShell({
         closeSettings()
         return
       }
-      if (isTauri()) {
+      if (isTauri() && !panelPinned) {
         void invoke("hide_panel")
       }
     }
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [showAbout, screen, closeSettings])
+  }, [showAbout, screen, closeSettings, panelPinned])
 
   useEffect(() => {
     if (!isTauri()) return
@@ -448,6 +474,8 @@ export function ModernShell({
               onRefreshAll={onRefreshAll}
               settingsOpen={screen === "settings"}
               onToggleSettings={toggleSettings}
+              panelPinned={panelPinned}
+              onTogglePin={togglePin}
               showAbout={showAbout}
               onShowAbout={() => setShowAbout(true)}
               onCloseAbout={() => setShowAbout(false)}

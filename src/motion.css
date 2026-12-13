@@ -216,7 +216,7 @@ html.reduce-animations .motion-tick:hover {
   filter: none !important;
 }
 
-/* Pause all compositor/keyframe work while the popover or tray-hover window is hidden in tray */
+/* Pause all compositor/keyframe work while the popover window is hidden in tray */
 html.panel-hidden,
 html.panel-hidden *,
 html.panel-hidden *::before,

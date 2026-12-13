@@ -486,31 +486,19 @@ pub fn create(app_handle: &AppHandle) -> tauri::Result<()> {
             {
                 let app_handle = tray.app_handle();
 
-                match &event {
-                    TrayIconEvent::Enter { rect, .. } | TrayIconEvent::Move { rect, .. } => {
-                        #[cfg(target_os = "windows")]
-                        crate::tray_hover::show_at(app_handle, rect);
-                        #[cfg(not(target_os = "windows"))]
-                        let _ = rect;
-                    }
-                    TrayIconEvent::Leave { .. } => {
-                        #[cfg(target_os = "windows")]
-                        crate::tray_hover::note_icon_left();
-                    }
-                    TrayIconEvent::Click {
-                        button,
-                        button_state,
-                        rect,
-                        ..
-                    } => {
-                        #[cfg(target_os = "windows")]
-                        crate::tray_hover::hide(app_handle);
+                if let TrayIconEvent::Click {
+                    button,
+                    button_state,
+                    rect,
+                    ..
+                } = event
+                {
                     #[cfg(not(target_os = "macos"))]
                     let _ = rect;
 
                     // Secondary click opens the tray menu. Primary press toggles the stats UI
                     // (Down is more reliable than Up on some Windows shells).
-                    if *button != MouseButton::Left || *button_state != MouseButtonState::Down {
+                    if button != MouseButton::Left || button_state != MouseButtonState::Down {
                         return;
                     }
 
@@ -530,7 +518,9 @@ pub fn create(app_handle: &AppHandle) -> tauri::Result<()> {
 
                         // macOS quirk: must show window before positioning to another monitor
                         panel.show_and_make_key();
-                        position_panel_at_tray_icon(app_handle, rect.position, rect.size);
+                        if crate::panel::should_reposition_on_show() {
+                            position_panel_at_tray_icon(app_handle, rect.position, rect.size);
+                        }
                         crate::emit_panel_visibility(app_handle, true);
                     }
 
@@ -547,12 +537,6 @@ pub fn create(app_handle: &AppHandle) -> tauri::Result<()> {
                         log::debug!("tray click: toggle popover (linux)");
                         toggle_panel(app_handle);
                     }
-                    }
-                    TrayIconEvent::DoubleClick { .. } => {
-                        #[cfg(target_os = "windows")]
-                        crate::tray_hover::hide(app_handle);
-                    }
-                    &_ => {}
                 }
             }
             #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]

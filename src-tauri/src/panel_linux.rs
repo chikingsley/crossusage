@@ -1,13 +1,34 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager};
 
 use crate::popover_platform;
+
+static HAS_ANCHORED: AtomicBool = AtomicBool::new(false);
+
+fn should_anchor_on_show() -> bool {
+    let was_anchored = HAS_ANCHORED.swap(true, Ordering::SeqCst);
+    !crate::panel_is_pinned() || !was_anchored
+}
+
+pub fn apply_pinned(app_handle: &AppHandle, pinned: bool) {
+    if let Some(window) = app_handle.get_webview_window("main") {
+        let _ = window.set_always_on_top(pinned);
+        if !pinned && !window.is_visible().unwrap_or(false) {
+            HAS_ANCHORED.store(false, Ordering::SeqCst);
+        }
+    } else if !pinned {
+        HAS_ANCHORED.store(false, Ordering::SeqCst);
+    }
+}
 
 /// Show the panel anchored to the tray when geometry is known; otherwise centered.
 pub fn show_panel(app_handle: &AppHandle) {
     if let Some(window) = app_handle.get_webview_window("main") {
         // `tauri-plugin-positioner` needs a current monitor; that is only reliable after `show()`.
         let _ = window.show();
-        popover_platform::move_main_near_tray(app_handle);
+        if should_anchor_on_show() {
+            popover_platform::move_main_near_tray(app_handle);
+        }
         let _ = window.set_focus();
         crate::emit_panel_visibility(app_handle, true);
     }
@@ -23,7 +44,9 @@ pub fn toggle_panel(app_handle: &AppHandle) {
         } else {
             log::debug!("toggle_panel: showing window");
             let _ = window.show();
-            popover_platform::move_main_near_tray(app_handle);
+            if should_anchor_on_show() {
+                popover_platform::move_main_near_tray(app_handle);
+            }
             let _ = window.set_focus();
             crate::emit_panel_visibility(app_handle, true);
         }
@@ -35,7 +58,7 @@ pub fn init(app_handle: &tauri::AppHandle) -> tauri::Result<()> {
         // Native window chrome (title bar, taskbar entry, minimize) — not frameless popover.
         let _ = window.set_decorations(true);
         let _ = window.set_skip_taskbar(false);
-        let _ = window.set_always_on_top(false);
+        let _ = window.set_always_on_top(crate::panel_is_pinned());
         let _ = window.set_shadow(true);
         let _ = window.set_minimizable(true);
         let _ = window.set_maximizable(true);

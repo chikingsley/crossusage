@@ -4,6 +4,7 @@ import {
   DEFAULT_DISPLAY_MODE,
   DEFAULT_GLOBAL_SHORTCUT,
   DEFAULT_MENUBAR_ICON_STYLE,
+  DEFAULT_PANEL_PINNED,
   DEFAULT_PREFER_MENUBAR_WEEKLY_LIMIT,
   DEFAULT_PLUGIN_SETTINGS,
   DEFAULT_REDUCE_ANIMATIONS,
@@ -35,6 +36,7 @@ import {
   loadDisplayMode,
   loadGlobalShortcut,
   loadMenubarIconStyle,
+  loadPanelPinned,
   loadPreferMenubarWeeklyLimit,
   loadPluginSettings,
   loadResetTimerDisplayMode,
@@ -56,6 +58,7 @@ import {
   saveDisplayMode,
   saveGlobalShortcut,
   saveMenubarIconStyle,
+  savePanelPinned,
   savePreferMenubarWeeklyLimit,
   savePluginSettings,
   saveReduceAnimations,
@@ -913,6 +916,22 @@ describe("settings", () => {
     })
   })
 
+  describe("loadPanelPinned / savePanelPinned", () => {
+    it("loads default when missing", async () => {
+      await expect(loadPanelPinned()).resolves.toBe(DEFAULT_PANEL_PINNED)
+    })
+
+    it("falls back to default for non-boolean stored value", async () => {
+      storeState.set("panelPinned", "yes")
+      await expect(loadPanelPinned()).resolves.toBe(DEFAULT_PANEL_PINNED)
+    })
+
+    it("round-trips", async () => {
+      await savePanelPinned(true)
+      await expect(loadPanelPinned()).resolves.toBe(true)
+    })
+  })
+
   describe("resetAllUserPreferences", () => {
     it("restores UI prefs and keeps plugins", async () => {
       const plugins = {
@@ -926,11 +945,13 @@ describe("settings", () => {
       await saveThemeMode("dark")
       await saveReduceAnimations(true)
       await saveStartHidden(true)
+      await savePanelPinned(true)
 
       await resetAllUserPreferences()
 
       await expect(loadThemeMode()).resolves.toBe(DEFAULT_THEME_MODE)
       await expect(loadStartHidden()).resolves.toBe(DEFAULT_START_HIDDEN)
+      await expect(loadPanelPinned()).resolves.toBe(DEFAULT_PANEL_PINNED)
       await expect(loadReduceAnimations()).resolves.toBe(DEFAULT_REDUCE_ANIMATIONS)
       await expect(loadPluginSettings()).resolves.toEqual(plugins)
     })
