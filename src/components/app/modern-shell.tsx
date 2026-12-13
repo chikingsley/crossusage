@@ -341,7 +341,7 @@ export function ModernShell({
             const contentH = dashboardContentRef.current?.scrollHeight ?? 0
             const footerH = footerRef.current?.getBoundingClientRect().height ?? 34
             if (contentH <= 0) return
-            const extra = compact ? 14 : 22
+            const extra = compact ? 14 : 18
             desiredLogical = Math.ceil(navH + contentH + footerH + extra)
           }
           const win = getCurrentWindow()
@@ -392,7 +392,7 @@ export function ModernShell({
       <LiquidGlassFilter active={themeMode === "glass"} />
       <div
         ref={panelMotionRef}
-        className="app-panel-surface relative w-full overflow-hidden rounded-[18px] select-none flex flex-col min-h-[240px]"
+        className="app-panel-surface relative w-full overflow-hidden select-none flex flex-col min-h-[240px]"
         data-ui-layout="modern"
       >
         {screen === "settings" ? (
@@ -406,7 +406,7 @@ export function ModernShell({
             <button
               type="button"
               onClick={closeSettings}
-              className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md px-1.5 py-1 hover:bg-muted/60 transition-colors cursor-pointer"
+              className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md px-1.5 py-1 hover:bg-muted/60 transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.95] cursor-pointer"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
               <span>{t("modern.dashboard")}</span>
@@ -424,14 +424,14 @@ export function ModernShell({
               onClick={closeSettings}
               aria-label="Close settings"
               title="Close settings"
-              className="inline-flex items-center justify-center h-6 w-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center h-6 w-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.95] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden />
             </button>
           </header>
         ) : null}
 
-        <div className={cn("relative flex min-h-0 flex-1 flex-col", compact ? "px-2 pt-2 pb-1" : "px-3 pt-2.5 pb-1.5")}>
+        <div className={cn("relative flex min-h-0 flex-1 flex-col", compact ? "px-2 pt-2 pb-1.5" : "px-2.5 pt-2.5 pb-2")}>
           <div
             className={cn(
               "min-h-0 flex-1 overflow-y-auto scrollbar-none",
@@ -442,7 +442,7 @@ export function ModernShell({
               <div
                 ref={dashboardContentRef}
                 key="dashboard"
-                className={cn("motion-view", compact ? "space-y-1.5 pb-1" : "space-y-2.5 pb-2")}
+                className={cn("motion-view", compact ? "space-y-1.5 pb-1.5" : "space-y-2.5 pb-2")}
               >
                 <WidgetGroupedList
                   groups={groups}
@@ -474,6 +474,7 @@ export function ModernShell({
               onRefreshAll={onRefreshAll}
               settingsOpen={screen === "settings"}
               onToggleSettings={toggleSettings}
+              showDivider={screen === "settings"}
               panelPinned={panelPinned}
               onTogglePin={togglePin}
               showAbout={showAbout}

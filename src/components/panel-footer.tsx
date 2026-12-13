@@ -16,6 +16,7 @@ interface PanelFooterProps {
   onRefreshAll?: () => void;
   settingsOpen?: boolean;
   onToggleSettings?: () => void;
+  showDivider?: boolean;
   panelPinned?: boolean;
   onTogglePin?: () => void;
   showAbout: boolean;
@@ -89,6 +90,7 @@ export function PanelFooter({
   onRefreshAll,
   settingsOpen = false,
   onToggleSettings,
+  showDivider = false,
   panelPinned = false,
   onTogglePin,
   showAbout,
@@ -113,7 +115,7 @@ export function PanelFooter({
 
   return (
     <>
-      <div className="flex items-center gap-2 h-7 pt-1 border-t">
+      <div className={cn("flex items-center gap-2 h-8", showDivider ? "pt-1 border-t border-border-subtle" : "pt-0.5")}>
         <div className="flex items-center gap-2 min-w-0">
           {onToggleSettings || onTogglePin ? (
             <div className="flex items-center gap-1 shrink-0">
@@ -125,10 +127,10 @@ export function PanelFooter({
                   aria-pressed={settingsOpen}
                   title={settingsOpen ? t("modern.dashboard") : t("modern.settings")}
                   className={cn(
-                    "inline-flex items-center justify-center h-6 w-6 rounded-md transition-colors cursor-pointer shrink-0",
+                    "inline-flex items-center justify-center h-7 w-7 rounded-[6px] transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.95] cursor-pointer shrink-0",
                     settingsOpen
-                      ? "bg-muted text-foreground"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/60",
+                      ? "bg-foreground/[0.09] text-foreground ring-1 ring-inset ring-foreground/[0.12]"
+                      : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06]",
                   )}
                 >
                   <Settings className="h-3.5 w-3.5" aria-hidden />
@@ -142,13 +144,19 @@ export function PanelFooter({
                   aria-pressed={panelPinned}
                   title={panelPinned ? "Unpin window" : "Pin window"}
                   className={cn(
-                    "inline-flex items-center justify-center h-6 w-6 rounded-md transition-colors cursor-pointer shrink-0",
+                    "inline-flex items-center justify-center h-7 w-7 rounded-[6px] transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.95] cursor-pointer shrink-0",
                     panelPinned
-                      ? "bg-primary/15 text-primary hover:bg-primary/20"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/60",
+                      ? "bg-foreground/[0.09] text-foreground ring-1 ring-inset ring-foreground/[0.12] hover:bg-foreground/[0.13]"
+                      : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06]",
                   )}
                 >
-                  <Pin className="h-3.5 w-3.5" aria-hidden />
+                  <Pin
+                    className={cn(
+                      "h-3.5 w-3.5 transition-transform duration-150 ease-out",
+                      panelPinned ? "rotate-0" : "rotate-45",
+                    )}
+                    aria-hidden
+                  />
                 </button>
               ) : null}
             </div>
@@ -160,9 +168,19 @@ export function PanelFooter({
           />
         </div>
         <div
-          className={cn("flex-1 self-stretch", panelPinned && "cursor-grab active:cursor-grabbing")}
+          className={cn(
+            "group flex-1 self-stretch flex items-center justify-center",
+            panelPinned && "cursor-grab active:cursor-grabbing",
+          )}
           {...(panelPinned ? { "data-tauri-drag-region": "", title: "Drag to move window" } : {})}
-        />
+        >
+          {panelPinned ? (
+            <span
+              aria-hidden
+              className="pointer-events-none h-[3px] w-7 rounded-full bg-foreground/15 group-hover:bg-foreground/30 transition-colors"
+            />
+          ) : null}
+        </div>
         {autoUpdateNextAt !== null && onRefreshAll ? (
           <button
             type="button"
@@ -171,7 +189,7 @@ export function PanelFooter({
               fireMotionShock()
               onRefreshAll()
             }}
-            className="text-[11px] text-muted-foreground tabular-nums hover:text-foreground transition-colors cursor-pointer motion-tick shrink-0"
+            className="text-[11px] text-muted-foreground tabular-nums hover:text-foreground px-1.5 py-0.5 -mr-1.5 rounded-[5px] hover:bg-foreground/[0.06] cursor-pointer motion-tick shrink-0"
             title="Refresh now"
           >
             {countdownLabel}

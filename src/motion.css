@@ -55,15 +55,11 @@
 }
 
 .motion-tick {
-  transition: transform 0.35s var(--motion-spring), color 0.2s ease;
-}
-
-.motion-tick:hover {
-  transform: scale(1.08);
+  transition: transform 140ms var(--motion-out), color 150ms ease, background-color 150ms ease;
 }
 
 .motion-tick:active {
-  transform: scale(0.94) rotate(-8deg);
+  transform: scale(0.97);
 }
 
 .motion-spin-boost {
@@ -97,13 +93,11 @@
 @keyframes motion-view-in {
   from {
     opacity: 0;
-    transform: translateX(18px) scale(0.97);
-    filter: blur(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
 

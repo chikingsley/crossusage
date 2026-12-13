@@ -209,6 +209,34 @@ describe("PanelFooter", () => {
     expect(container.querySelector("[data-tauri-drag-region]")).toBeTruthy()
   })
 
+  it("omits footer divider on dashboard by default and renders it when showDivider is true", () => {
+    const { container, rerender } = renderFooter({
+      version: "1.6.16",
+      autoUpdateNextAt: null,
+      updateStatus: idle,
+      onUpdateInstall: noop,
+      ...footerProps,
+    })
+
+    const bar = container.firstElementChild as HTMLElement
+    expect(bar.className).not.toContain("border-t")
+
+    rerender(
+      <I18nProvider>
+        <PanelFooter
+          version="1.6.16"
+          autoUpdateNextAt={null}
+          updateStatus={idle}
+          onUpdateInstall={noop}
+          showDivider={true}
+          {...footerProps}
+        />
+      </I18nProvider>,
+    )
+
+    expect((container.firstElementChild as HTMLElement).className).toContain("border-t")
+  })
+
   it("renders About dialog when showAbout is active and closes on Escape", async () => {
     function Harness() {
       const [showAbout, setShowAbout] = useState(true)

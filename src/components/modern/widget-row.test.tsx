@@ -124,7 +124,7 @@ describe("WidgetRow", () => {
     const fill = container.querySelector<HTMLElement>('[data-slot="progress-fill"]')
     const marker = container.querySelector<HTMLElement>('[data-slot="progress-marker"]')
     expect(fill?.style.width).toBe("56%")
-    expect(fill?.className).toContain("bg-green-500")
+    expect(fill?.className).toContain("bg-status-ok")
     expect(fill?.style.backgroundColor).toBe("")
     expect(marker?.style.left).toBe("26.8%")
   })
@@ -147,7 +147,7 @@ describe("WidgetRow", () => {
     const fill = container.querySelector<HTMLElement>('[data-slot="progress-fill"]')
     const marker = container.querySelector<HTMLElement>('[data-slot="progress-marker"]')
     expect(fill?.style.width).toBe("100%")
-    expect(fill?.className).toContain("bg-green-500")
+    expect(fill?.className).toContain("bg-status-ok")
     expect(marker?.style.left).toBe("60%")
   })
 
@@ -175,7 +175,7 @@ describe("WidgetRow", () => {
     expect(container.querySelector('[data-slot="tooltip-trigger"]')).toBeTruthy()
   })
 
-  it("highlights limit-reached rows clearly in left mode even with a 0%-width fill bar", () => {
+  it("highlights limit-reached rows clearly in left mode even with a 0%-width fill bar and hides pace marker", () => {
     const { container } = render(
       <WidgetRow
         data={meter({
@@ -183,6 +183,7 @@ describe("WidgetRow", () => {
           limit: 100,
           displayMode: "left",
           textValue: "0% left",
+          paceMarkerPercent: 45,
           isLimitReached: true,
         })}
       />,
@@ -195,10 +196,11 @@ describe("WidgetRow", () => {
 
     expect(root.getAttribute("data-limit-reached")).toBe("true")
     expect(badge).toBeInTheDocument()
-    expect(value.closest("span.tabular-nums")?.className).toContain("text-red-600")
+    expect(value.closest("span.tabular-nums")?.className).toContain("text-status-danger-text")
     expect(fill?.style.width).toBe("0%")
-    expect(track?.className).toContain("bg-red-500/15")
-    expect(track?.className).toContain("ring-red-500/45")
+    expect(track?.className).toContain("bg-status-danger/[0.06]")
+    expect(track?.className).toContain("ring-status-danger/45")
+    expect(container.querySelector('[data-slot="progress-marker"]')).toBeNull()
   })
 
   it("highlights limit-reached rows clearly in used mode", () => {
@@ -210,6 +212,7 @@ describe("WidgetRow", () => {
           limit: 100,
           displayMode: "used",
           textValue: "100%",
+          paceMarkerPercent: 45,
           isLimitReached: true,
         })}
       />,
@@ -221,9 +224,10 @@ describe("WidgetRow", () => {
 
     expect(root.getAttribute("data-limit-reached")).toBe("true")
     expect(screen.getByText("Limit reached")).toBeInTheDocument()
-    expect(value.closest("span.tabular-nums")?.className).toContain("text-red-600")
+    expect(value.closest("span.tabular-nums")?.className).toContain("text-status-danger-text")
     expect(fill?.style.width).toBe("100%")
-    expect(track?.className).toContain("bg-red-500/15")
-    expect(track?.className).toContain("ring-red-500/45")
+    expect(track?.className).toContain("bg-status-danger/[0.06]")
+    expect(track?.className).toContain("ring-status-danger/45")
+    expect(container.querySelector('[data-slot="progress-marker"]')).toBeNull()
   })
 })

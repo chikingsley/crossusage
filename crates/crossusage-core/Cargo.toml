@@ -1,6 +1,6 @@
 [package]
 name = "crossusage-core"
-version = "1.6.15"
+version = "1.6.16"
 description = "Shared plugin engine for CrossUsage (GUI + CLI)"
 edition = "2024"
 

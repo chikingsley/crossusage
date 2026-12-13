@@ -1,5 +1,6 @@
-## CrossUsage 1.6.15
+## CrossUsage 1.6.16
 
-- Made limit-reached (`0% left` / `100%`) rows unmistakable with a `Limit reached` badge, red value readout, subtle red row highlight, and a red-ringed empty progress track.
-- Added a `Pin window` toggle in the footer (persisted across restarts) that keeps CrossUsage open when clicking away or pressing `Escape`, enables dragging via the footer bar when pinned, and preserves your parked window position.
-- Removed the top `Burning Fast` summary box from the dashboard (keeping per-row pace indicators and hover tooltips) and removed the Windows tray hover popup window.
+- Aligned Windows 11 tray flyout corners with native DWM rounding (`border-radius: 0` / `border: none` on the outer webview and concentric `6px` cards), eliminating the double-border corner artifact.
+- Upgraded dark and light semantic status colors (`#ff453a` / `#ff6961` danger, `#f5bd1f` amber, `#30d158` green) and calmed card hairlines for crisp contrast without muddy brown tints.
+- Refined the `Limit reached` bar into a clean hollow red-rimmed gauge without pace-tick clutter or negative-margin boxes, and fixed status badge padding and clicked-button border/ring stripping.
+- Removed the redundant footer divider on the dashboard, unified `10px` shell/card spacing, and added a tactile Pin toggle with a subtle centered drag grip when pinned.

@@ -72,7 +72,7 @@ function ProviderCard({
     <section
       className={cn(
         "border border-border bg-card overflow-hidden motion-card shadow-xs dark:shadow-none",
-        compact ? "rounded-lg" : "rounded-xl",
+        compact ? "rounded-[var(--card-radius-compact)]" : "rounded-[var(--card-radius)]",
       )}
       style={{
         ["--i" as string]: index,
@@ -80,8 +80,8 @@ function ProviderCard({
     >
       <header
         className={cn(
-          "flex items-center border-b border-border/80 bg-muted/40 dark:bg-white/[0.03]",
-          compact ? "gap-2 px-2.5 py-1" : "gap-2.5 px-3.5 py-2.5",
+          "flex items-center border-b border-border-subtle bg-muted/40 dark:bg-white/[0.025]",
+          compact ? "gap-2 px-2.5 py-1.5" : "gap-2 px-3 py-2",
           onFocusProvider ? "cursor-pointer hover:bg-muted/60 dark:hover:bg-white/[0.06] transition-colors" : "",
         )}
         onClick={onFocusProvider ? () => onFocusProvider(group.pluginId) : undefined}
@@ -94,7 +94,7 @@ function ProviderCard({
           className="rounded-xs"
         />
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
-          <h3 className={cn("font-semibold tracking-tight text-foreground truncate", compact ? "text-xs" : "text-base")}>
+          <h3 className={cn("font-semibold tracking-tight text-foreground truncate", compact ? "text-xs" : "text-[13.5px] leading-tight")}>
             {group.name}
           </h3>
           {group.instanceLabel ? (
@@ -104,8 +104,8 @@ function ProviderCard({
           ) : null}
         </div>
       </header>
-      <div className={cn(compact ? "px-2.5 py-0.5" : "px-3.5 py-1.5")}>
-        <div className="divide-y divide-border/60">
+      <div className={cn(compact ? "px-2.5 py-0.5" : "px-3 py-1")}>
+        <div className="divide-y divide-border-subtle">
           {bounded.map((m) => (
             <WidgetRow key={m.metricId} data={m} compact={compact} onRefreshPlugin={onRefreshPlugin} />
           ))}
@@ -117,7 +117,7 @@ function ProviderCard({
           <div
             className={cn(
               bounded.length > 0 || charts.length > 0
-                ? "mt-1.5 pt-1.5 border-t border-border/50"
+                ? "mt-1.5 pt-1.5 border-t border-border-subtle"
                 : "",
               "space-y-0",
             )}

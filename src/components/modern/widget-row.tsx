@@ -12,15 +12,15 @@ import { cn } from "@/lib/utils"
 import { MotionNumber } from "@/components/motion-number"
 
 const PACE_FILL: Record<PaceStatus, string> = {
-  ahead: "bg-green-500",
-  "on-track": "bg-yellow-500",
-  behind: "bg-red-500",
+  ahead: "bg-status-ok",
+  "on-track": "bg-status-warn",
+  behind: "bg-status-danger",
 }
 
 const EXPIRY_DOT: Record<string, string> = {
   normal: "bg-blue-500",
-  warning: "bg-yellow-500",
-  critical: "bg-red-500",
+  warning: "bg-status-warn",
+  critical: "bg-status-danger",
 }
 
 const SPEND_LABELS = new Set(["today", "yesterday", "last 30 days"])
@@ -199,9 +199,14 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
     typeof data.paceMarkerPercent === "number" && Number.isFinite(data.paceMarkerPercent)
       ? Math.min(100, Math.max(0, data.paceMarkerPercent))
       : null
-  const showMarker = clampedMarker !== null && clampedMarker > 0 && clampedMarker < 100
+  const showMarker =
+    !data.isLimitReached &&
+    clampedMarker !== null &&
+    clampedMarker > 0 &&
+    clampedMarker < 100
 
-  const hasBurningFastSummary = Boolean(data.isBurningFast && data.burningFastSummary)
+  const hasBurningFastSummary =
+    !data.isLimitReached && Boolean(data.isBurningFast && data.burningFastSummary)
   const showSubRow = compact
     ? hasBurningFastSummary
     : hasBurningFastSummary || Boolean(data.textSecondary)
@@ -213,8 +218,8 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
         className={cn(
           "relative rounded-full overflow-hidden",
           data.isLimitReached
-            ? "bg-red-500/15 dark:bg-red-500/20 ring-1 ring-inset ring-red-500/45"
-            : "bg-muted dark:bg-white/[0.10]",
+            ? "bg-status-danger/[0.06] dark:bg-status-danger/[0.08] ring-1 ring-inset ring-status-danger/45 dark:ring-status-danger/55"
+            : "bg-muted dark:bg-white/[0.08]",
           compact ? "h-1.5" : "h-2",
         )}
       >
@@ -246,27 +251,20 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
   return (
     <div
       data-limit-reached={data.isLimitReached ? "true" : undefined}
-      className={cn(
-        compact ? "py-1" : "py-2",
-        data.isLimitReached &&
-          (compact
-            ? "-mx-1.5 px-1.5 rounded-md bg-red-500/[0.08] dark:bg-red-500/[0.12]"
-            : "-mx-2 px-2 rounded-md bg-red-500/[0.08] dark:bg-red-500/[0.12]"),
-        className,
-      )}
+      className={cn(compact ? "py-1" : "py-2", className)}
     >
       <div className={cn("flex items-center gap-2", compact ? "mb-1 text-xs" : "mb-1.5 text-sm")}>
         <span className="font-medium text-foreground truncate flex-1">{data.label}</span>
         {data.isLimitReached ? (
-          <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-red-500/20 text-red-600 dark:text-red-300 border border-red-500/40 shrink-0">
+          <span className="inline-flex items-center px-1.5 py-[2px] leading-none text-[10px] font-semibold rounded-full ring-1 ring-inset bg-status-danger/[0.12] dark:bg-status-danger/[0.16] text-status-danger-text ring-status-danger/30 dark:ring-status-danger/35 shrink-0">
             Limit reached
           </span>
         ) : data.isBurningFast ? (
-          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-red-500/15 text-red-600 dark:text-red-300 border border-red-500/30 shrink-0">
+          <span className="inline-flex items-center px-1.5 py-[2px] leading-none text-[10px] font-medium rounded-full ring-1 ring-inset bg-status-danger/[0.10] dark:bg-status-danger/[0.13] text-status-danger-text ring-status-danger/25 shrink-0">
             Burning fast
           </span>
         ) : data.isUseItOrLoseIt ? (
-          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-blue-500/12 text-blue-600 dark:text-blue-300 border border-blue-500/30 shrink-0">
+          <span className="inline-flex items-center px-1.5 py-[2px] leading-none text-[10px] font-medium rounded-full ring-1 ring-inset bg-status-info/[0.10] dark:bg-status-info/[0.14] text-status-info-text ring-status-info/25 shrink-0">
             Use it or lose it
           </span>
         ) : null}
@@ -278,7 +276,7 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
         <span
           className={cn(
             "font-semibold tabular-nums shrink-0",
-            data.isLimitReached ? "text-red-600 dark:text-red-400" : "text-foreground",
+            data.isLimitReached ? "text-status-danger-text" : "text-foreground",
           )}
         >
           {data.textValue ? <MotionNumber value={data.textValue} className="motion-number" /> : null}
@@ -339,7 +337,7 @@ export function WidgetRow({ data, compact, className, onRefreshPlugin }: WidgetR
             className={cn(
               "min-w-0 truncate tabular-nums",
               hasBurningFastSummary
-                ? "font-medium text-red-600 dark:text-red-400"
+                ? "font-medium text-status-danger-text"
                 : "text-muted-foreground",
             )}
             title={data.paceComparisonText ?? data.burningFastSummary ?? undefined}
